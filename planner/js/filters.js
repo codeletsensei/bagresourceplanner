@@ -6,10 +6,9 @@ let whitelist = {
     filter_star: [],
     filter_school: [],
     filter_weapon: [],
-    filter_equipment: [],
     filter_material: [],
     length() {
-        return this.special.length + this.filter_atk.length + this.filter_def.length + this.filter_school.length + this.filter_star.length + this.filter_type.length + this.filter_weapon.length + this.filter_equipment.length + this.filter_material.length;
+        return this.special.length + this.filter_atk.length + this.filter_def.length + this.filter_school.length + this.filter_star.length + this.filter_type.length + this.filter_weapon.length + this.filter_material.length;
     },
     getNonEmpty() {
         let toreturn = [];
@@ -20,7 +19,6 @@ let whitelist = {
         if (this.filter_school.length > 0) toreturn.push(this.filter_school);
         if (this.filter_type.length > 0) toreturn.push(this.filter_type);
         if (this.filter_weapon.length > 0) toreturn.push(this.filter_weapon);
-        if (this.filter_equipment.length > 0) toreturn.push(this.filter_equipment);
         if (this.filter_material.length > 0) toreturn.push(this.filter_material);
 
         return toreturn;
@@ -171,10 +169,6 @@ function buildFilterList() {
                 label: GetLanguageString('label-weapontype'),
                 options: []
             },
-            filter_equipment: {
-                label: GetLanguageString('label-gear'),
-                options: []
-            },
             filter_material: {
                 label: GetLanguageString('label-artifact'),
                 options: []
@@ -188,11 +182,6 @@ function buildFilterList() {
             filterTypes.filter_school.options.push(char.School.toLowerCase().replaceAll(" ", ""));
             filterTypes.filter_type.options.push(GetOldTypeFromSquadType(char.SquadType));
             filterTypes.filter_weapon.options.push(char.WeaponType);
-            if (Array.isArray(char.Equipment)) {
-                for (const equip of char.Equipment) {
-                    if (equip) filterTypes.filter_equipment.options.push(equip);
-                }
-            }
             filterTypes.filter_star.options.push(char.StarGrade.toString());
             let mat1id = char.SkillExMaterial[3][2];
             let mat2id = char.SkillExMaterial[3][3];
@@ -213,11 +202,6 @@ function buildFilterList() {
         }
         
         filterTypes.filter_material.options.sort();
-
-        // keep equipment in the same order as the gear table
-        const equipOrder = ["Hat", "Gloves", "Shoes", "Bag", "Badge", "Hairpin", "Charm", "Watch", "Necklace"];
-        const equipRank = e => { const r = equipOrder.indexOf(e); return r < 0 ? equipOrder.length : r; };
-        filterTypes.filter_equipment.options.sort((a, b) => equipRank(a) - equipRank(b) || a.localeCompare(b));
         
         return filterTypes;
     }
@@ -231,7 +215,6 @@ function langPrefixFromFilter(prefix) {
     whitelist.filter_star = [];
     whitelist.filter_school = [];
     whitelist.filter_weapon = [];
-    whitelist.filter_equipment = [];
     whitelist.filter_material = [];
     
     if (prefix == "filter_type_") {
@@ -251,9 +234,6 @@ function langPrefixFromFilter(prefix) {
     }
     else if (prefix == "filter_weapon_") {
         return "gun-"
-    }
-    else if (prefix == "filter_equipment_") {
-        return "gear-"
     }
     else if (prefix == "filter_material_") {
         return "artifact-"
@@ -276,11 +256,6 @@ function assignClassFilters() {
             "filter_type_"+GetOldTypeFromSquadType(charInfo.SquadType).toLowerCase().replaceAll(" ", "_"),
             "filter_weapon_"+charInfo.WeaponType.toLowerCase().replaceAll(" ", "_"),
         ]
-        if (Array.isArray(charInfo.Equipment)) {
-            for (const equip of charInfo.Equipment) {
-                if (equip) attributes.push("filter_equipment_" + equip.toLowerCase().replaceAll(" ", "_"));
-            }
-        }
         if (charInfo.JpOnly) {
             attributes.push("filter_in_jp");
         }
@@ -348,7 +323,6 @@ function resetViewFilters() {
     whitelist.filter_star = [];
     whitelist.filter_school = [];
     whitelist.filter_weapon = [];
-    whitelist.filter_equipment = [];
     whitelist.filter_material = [];
 
     rebuildViewFilters();
