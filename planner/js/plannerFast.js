@@ -5,6 +5,12 @@ const fastDefaultGroups = { "Binah": [], "Chesed": [], "Hod": [], "ShiroKuro": [
 const fastDefaultLbaGroups = { "Set": [], "Chokmah": [], "Tiphareth": [] }
 let dataCharIndex = {};
 let disabledChars = [];
+
+// Ids can be stored as numbers or strings depending on where a save came from
+// (old saves / imports), so always compare them as strings.
+function isCharDisabled(charId) {
+    return disabledChars.some(id => String(id) === String(charId));
+}
 let charlist, chartranslate, language_strings, skillbuffnames = {};
 let nameReady = false;
 let uiReady = false;
@@ -148,7 +154,9 @@ $(document).ready(async function () {
         }
 
         if (data.disabled_characters != undefined) {
-            disabledChars = data.disabled_characters;
+            // normalise to strings so lookups work no matter how the save stored them
+            disabledChars = data.disabled_characters.map(id => String(id));
+            data.disabled_characters = disabledChars;
         }
 
         let charsContainer = document.getElementById("charsContainer");
@@ -245,7 +253,7 @@ function createCharBox(charId, container, location, lazy) {
     }
 
     if (location == "main") {
-        if (disabledChars.includes(charId)) {
+        if (isCharDisabled(charId)) {
             newDiv.classList.add("deselected");
         } else {
             newDiv.classList.add("selected");

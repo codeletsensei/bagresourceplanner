@@ -1305,7 +1305,7 @@ function deleteChar(charId) {
 
         delete charMatDicts[charId];
 
-        var disableIndex = disabledChars.indexOf(charId);
+        var disableIndex = disabledChars.findIndex(id => String(id) === String(charId));
         if (disableIndex != -1) {
             disabledChars.splice(disableIndex, 1);
         }
@@ -1392,10 +1392,10 @@ async function openModal(e) {
         var charData = data.characters.find(obj => { return obj.id == charId });
 
 
-        if (disabledChars.includes(charId)) {
+        if (isCharDisabled(charId)) {
             this.classList.remove("deselected");
             charData.enabled = true;
-            var index = disabledChars.indexOf(charId);
+            var index = disabledChars.findIndex(id => String(id) === String(charId));
             if (index !== -1) {
                 disabledChars.splice(index, 1);
             }
@@ -5521,12 +5521,7 @@ function DisplayMatUsers(mat, iconUrl) {
 
     for (key in charMatDicts) {
 
-        let filtered = 0
-        if (mainDisplay == "Teams") filtered = !document.getElementById("char_teams_" + key)
-        else filtered = document.getElementById("char_" + key).classList.contains("filtered-out")
-            || isFilteredByWhitelist(key);
-
-        if (!disabledChars.includes(key) && charMatDicts[key][matId] > 0 && !filtered) {
+        if (isCharCountedInTotals(key) && charMatDicts[key][matId] > 0) {
             matUsers.push({ "charId": key, "matCount": charMatDicts[key][matId] });
         }
     }
@@ -5609,12 +5604,7 @@ function DisplayUeMatUsers(type) {
     let matUsers = [];
 
     for (let key in charMatDicts) {
-        let filtered = 0;
-        if (mainDisplay == "Teams") filtered = !document.getElementById("char_teams_" + key);
-        else filtered = document.getElementById("char_" + key).classList.contains("filtered-out")
-            || isFilteredByWhitelist(key);
-
-        if (!disabledChars.includes(key) && charMatDicts[key][xpKey] > 0 && !filtered) {
+        if (isCharCountedInTotals(key) && charMatDicts[key][xpKey] > 0) {
             matUsers.push({ charId: key, matCount: charMatDicts[key][xpKey] });
         }
     }
@@ -6730,6 +6720,24 @@ function calcUECost(charObj, star, starTarget, level, levelTarget, matDict) {
     }
 }
 
+// Whether a character should be counted in the Resources/Gear totals.
+// - Teams Editor: every character visible in the current group counts, even if it is
+//   disabled in the Characters menu (the disabled state is ignored there).
+// - Characters menu: disabled / filtered-out characters are excluded, as before.
+function isCharCountedInTotals(charId) {
+    if (mainDisplay == "Teams") {
+        return !!document.getElementById("char_teams_" + charId);
+    }
+    if (isCharDisabled(charId)) {
+        return false;
+    }
+    const el = document.getElementById("char_" + charId);
+    if (!el) {
+        return true;
+    }
+    return !(el.classList.contains("filtered-out") || isFilteredByWhitelist(charId));
+}
+
 function isFilteredByWhitelist(charId) {
     if (whitelist.length() === 0) return false;
     const el = document.getElementById("char_" + charId);
@@ -6744,14 +6752,7 @@ function updateAggregateCount() {
     neededMatDict = {};
 
     for (charId in charMatDicts) {
-        let filtered = 0
-        if (mainDisplay == "Teams") {
-            filtered = !document.getElementById("char_teams_" + charId)
-        }
-        else filtered = document.getElementById("char_" + charId).classList.contains("filtered-out")
-            || isFilteredByWhitelist(charId);
-
-        if (!disabledChars.includes(charId) && !filtered) {
+        if (isCharCountedInTotals(charId)) {
             for (matName in charMatDicts[charId]) {
 
                 if (matName == "Xp") {
@@ -6837,7 +6838,13 @@ function calculateRaidCoins() {
     neededMatDict["RaidTokenCost"] = raidCoins;
 
     for (charId in charMatDicts) {
-        if (!disabledChars.includes(charId)) {
+        // Teams Editor: only count characters shown there (disabled ones included).
+        // Characters menu: keep the original behaviour (skip disabled characters only).
+        const counted = (mainDisplay == "Teams")
+            ? isCharCountedInTotals(charId)
+            : !isCharDisabled(charId);
+
+        if (counted) {
 
             if (charMatDicts[charId]["RaidTokenCost"]) {
                 neededMatDict["RaidTokenCost"] += charMatDicts[charId]["RaidTokenCost"];
