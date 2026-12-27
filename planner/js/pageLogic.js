@@ -301,6 +301,19 @@ function init() {
             if (!data.characters[i].target.potentialattack) data.characters[i].target.potentialattack = 0
             if (!data.characters[i].current.potentialhealpower) data.characters[i].current.potentialhealpower = 0
             if (!data.characters[i].target.potentialhealpower) data.characters[i].target.potentialhealpower = 0
+            // repair saves where the target star/UE ended up below the current one
+            for (const key of ["star", "ue"]) {
+                const { current, target } = data.characters[i];
+                if (Number(target[key] ?? 0) < Number(current[key] ?? 0)) target[key] = current[key];
+            }
+            for (const side of [data.characters[i].current, data.characters[i].target]) {
+                const id = data.characters[i].id;
+                if (!charlist[id]) continue;
+                if (Number(side.ex) > getExMax(id)) side.ex = getExMax(id);
+                if (Number(side.engrave) > getEngraveMax(id)) side.engrave = getEngraveMax(id);
+            }
+            if (!data.characters[i].current.engrave) data.characters[i].current.engrave = 0
+            if (!data.characters[i].target.engrave) data.characters[i].target.engrave = 0
             if (!data.characters[i].notes) data.characters[i].notes = ""
         }
         // if (!data.level_cap) {
@@ -431,6 +444,13 @@ function init() {
     createTable("gear-table", ["UBP", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10"], 0, ["SLC", "Hat", "Gloves", "Shoes", "Bag", "Badge", "Hairpin", "Charm", "Watch", "Necklace"],
         0, gearNavigation, document.getElementById('table-parent-4'), false, "gear", "icons/Gear/", ["UBP_SLC"], "gear-", true);
 
+    const engraveNavigation = []; // not part of the gear table walk; see inputValidation
+    createTable("engrave-table-1", ["1", "2", "3", "4"], 0, ["Red", "Yellow"], 30,
+        engraveNavigation, document.getElementById("table-parent-9"), true, "gear", "icons/Engrave/", [], "engrave-");
+    createTable("engrave-table-2", ["1", "2", "3", "4"], 4, ["Blue", "Purple"], 30,
+        engraveNavigation, document.getElementById("table-parent-10"), true, "gear", "icons/Engrave/", [], "engrave-");
+
+
     let navObj = {};
     for (let x in tableNavigation) {
         for (let y in tableNavigation[x]) {
@@ -454,6 +474,8 @@ function init() {
     colourTableRows("artifact-table-1");
     colourTableRows("artifact-table-2");
     colourTableRows("workbook-table");
+    colourTableRows("engrave-table-1");
+    colourTableRows("engrave-table-2");
     colourTableRows("gear-table");
 
     for (let i = 0 ; i <= giftsRows ; i++) colourTableRows("gifts-table"+i);
@@ -481,6 +503,7 @@ function init() {
     // set input validation
 
     InitInputValidation();
+    initHoverPopups();
 
     var sectionNames = document.getElementsByClassName('section-name');
 
@@ -605,15 +628,7 @@ function init() {
         theme: 'light',
     })[0];
 
-    tippy('#total-needed-needle', {
-        content: GetLanguageString("tooltip-totalneededneedle"),
-        theme: 'light'
-    });
 
-    tippy('#owned-all', {
-        content: GetLanguageString("tooltip-ownedall"),
-        theme: 'light'
-    })
 
     tippy('#spring-all', {
         content: GetLanguageString("tooltip-springall"),
@@ -657,11 +672,6 @@ function init() {
 
     tippy('#nm-server-toggle', {
         content: GetLanguageString("tooltip-nmservertoggle"),
-        theme: 'light'
-    })
-
-    tippy('#nm-apCalcSlow', {
-        content: GetLanguageString("ap-calculation-method"),
         theme: 'light'
     })
 
@@ -1196,11 +1206,13 @@ function CharInputsMax() {
         cancelButtonText: GetLanguageString("label-cancel")
     }).then((result) => {
         if (result.isConfirmed) {
-            let values = [90, 90, 5, 5, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10];
+            let exMax = getExMax(modalCharID);
+            let values = [90, 90, exMax, exMax, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10];
             SetCharInputValues(values);
         }
         else if (result.isDenied) {
-            let values = [90, 90, 5, 5, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10];
+            let exMax = getExMax(modalCharID);
+            let values = [90, 90, exMax, exMax, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10];
             SetCharInputValues(values);
         }
     })
@@ -1220,11 +1232,11 @@ function CharInputsGoalMax() {
         cancelButtonText: GetLanguageString("label-cancel")
     }).then((result) => {
         if (result.isConfirmed) {
-            let values = [90, 5, 10, 10, 10, 10, 10, 10];
+            let values = [90, getExMax(modalCharID), 10, 10, 10, 10, 10, 10];
             SetCharInputGoalValues(values);
         }
         else if (result.isDenied) {
-            let values = [90, 5, 10, 10, 10, 10, 10, 10];
+            let values = [90, getExMax(modalCharID), 10, 10, 10, 10, 10, 10];
             SetCharInputGoalValues(values);
         }
     })
@@ -1233,6 +1245,8 @@ function CharInputsGoalMax() {
 }
 
 function SetCharInputGoalValues(values) {
+
+    document.getElementById("input_engrave_target").value = getEngraveMax(modalCharID);
 
     document.getElementById("input_level_target").value = values[0];
 
@@ -1247,6 +1261,10 @@ function SetCharInputGoalValues(values) {
 }
 
 function SetCharInputValues(values) {
+
+    for (const id of ["input_engrave_current", "input_engrave_target"]) {
+        document.getElementById(id).value = getEngraveMax(modalCharID);
+    }
 
     document.getElementById("input_level_current").value = values[0];
     document.getElementById("input_level_target").value = values[1];
@@ -3418,7 +3436,7 @@ function getTextFormattedGroup(monospaced) {
             }
 
             // ── Skill ──────────────────────────────────────────────────────
-            let skill = formatLevel("Ex", cur.ex) +
+            let skill = formatLevel("Ex", cur.ex, getExMax(charId)) +
                         formatLevel("Other", cur.basic) +
                         formatLevel("Other", cur.passive) +
                         formatLevel("Other", cur.sub);
@@ -3534,7 +3552,30 @@ async function saveToLocalStorage(notify) {
     }
 }
 
+// Keeps EX and engrave consistent: EX 6 needs engrave 46.
+// editedId is the input the user just changed, which decides which side gives way.
+function syncEngrave(editedId) {
+    if (!modalCharID || !hasEngrave(modalCharID)) return;
+
+    for (const side of ["current", "target"]) {
+        const ex = document.getElementById("input_ex_" + side);
+        const engrave = document.getElementById("input_engrave_" + side);
+
+        if (parseInt(ex.value) >= EX_ENGRAVE_MAX && (parseInt(engrave.value) || 0) < ENGRAVE_MAX) {
+            if (editedId == engrave.id) {
+                ex.value = EX_BASE_MAX;
+                updateTooltip(modalCharID, "ex");
+            }
+            else {
+                engrave.value = ENGRAVE_MAX;
+            }
+        }
+    }
+}
+
 function saveCharChanges() {
+
+    syncEngrave(focusedInput);
 
     let allValid = true;
     let invalidMessages = "";
@@ -3559,6 +3600,9 @@ function saveCharChanges() {
 
         return false;
     }
+
+    // targets may just have been raised to follow current levels
+    syncEngrave();
 
     var charName = charNames.get(modalCharID);
     charId = modalCharID;
@@ -3594,6 +3638,8 @@ function saveCharChanges() {
         charData.current.potentialhealpower = document.getElementById("input_potentialhealpower_current").value;
         charData.target.potentialhealpower = document.getElementById("input_potentialhealpower_target").value;
 
+        charData.current.engrave = document.getElementById("input_engrave_current").value;
+        charData.target.engrave = document.getElementById("input_engrave_target").value;
         charData.current.ex = document.getElementById("input_ex_current").value;
         charData.target.ex = document.getElementById("input_ex_target").value;
         charData.current.basic = document.getElementById("input_basic_current").value;
@@ -3690,6 +3736,23 @@ function GetSkillObject(charId, skill) {
     return null;
 }
 
+// line the skills box up with the Level box above it (desktop layout only)
+function alignSkillBox() {
+    const skills = document.getElementById("content-9");
+    skills.style.left = "";
+    if (window.innerWidth <= 800) return;
+
+    const edge = id => document.querySelector("#" + id + " .content-section-wrapper").getBoundingClientRect().left;
+    const offset = edge("content-5") - edge("content-9");
+
+    skills.style.position = "relative";
+    skills.style.left = offset + "px";
+}
+
+window.addEventListener("resize", () => {
+    if (modalOpen == "charModal" || modalOpen == "characterModal") alignSkillBox();
+});
+
 function populateCharModal(charId) {
 
     let charName = charNames.get(charId);
@@ -3748,6 +3811,23 @@ function populateCharModal(charId) {
         document.getElementById("input_potentialattack_target").value = charData.target?.potentialattack;
         document.getElementById("input_potentialhealpower_current").value = charData.current?.potentialhealpower;
         document.getElementById("input_potentialhealpower_target").value = charData.target?.potentialhealpower;
+
+        const engraveAvailable = hasEngrave(charId);
+        for (const key of ["ex", "ex_target"]) {
+            inputValidation[key].max = String(getExMax(charId));
+            document.getElementById(inputValidation[key].id).max = inputValidation[key].max;
+        }
+        inputValidation.ex.Left = engraveAvailable ? "input_engrave_current" : "input_level_target";
+        for (const key of ["engrave", "engrave_target"]) {
+            inputValidation[key].max = String(getEngraveMax(charId));
+            document.getElementById(inputValidation[key].id).max = inputValidation[key].max;
+        }
+        document.querySelector("#engrave-column .engrave-hint").style.visibility =
+            getExMax(charId) == EX_ENGRAVE_MAX ? "" : "hidden";
+        document.getElementById("engrave-column").style.display = engraveAvailable ? "" : "none";
+        requestAnimationFrame(alignSkillBox);
+        document.getElementById("input_engrave_current").value = charData.current?.engrave ?? 0;
+        document.getElementById("input_engrave_target").value = charData.target?.engrave ?? 0;
 
         document.getElementById("input_ex_current").value = charData.current?.ex;
         document.getElementById("input_ex_target").value = charData.target?.ex;
@@ -4066,6 +4146,12 @@ function getSkillFormatted(charId, skill, level, targetLevel, targetUe) {
     let params = skillObj.Parameters;
     let cost = skillObj.Cost;
 
+    // don't read past the data if EX 6 values aren't in the file yet
+    if (skill == "Ex" && cost) {
+        level = Math.min(level, cost.length);
+        targetLevel = Math.min(targetLevel, cost.length);
+    }
+
     let paramCount = 1;
     let infiBreak = 0;
     while (true) {
@@ -4179,6 +4265,8 @@ function charDataFromModal(charId) {
     charData.current.potentialhealpower = document.getElementById("input_potentialhealpower_current").value;
     charData.target.potentialhealpower = document.getElementById("input_potentialhealpower_target").value;
 
+    charData.current.engrave = document.getElementById("input_engrave_current").value;
+    charData.target.engrave = document.getElementById("input_engrave_target").value;
     charData.current.ex = document.getElementById("input_ex_current").value;
     charData.target.ex = document.getElementById("input_ex_target").value;
     charData.current.basic = document.getElementById("input_basic_current").value;
@@ -4261,6 +4349,27 @@ function compareObjects(obj1, obj2) {
 
 }
 
+function updateElephTooltip(charId) {
+    const box = document.getElementById("char-Eleph").parentElement;
+    const charData = charDataFromModal(charId);
+    const owned = parseInt(charData.eleph.owned) || 0;
+
+    // same calculation as if nothing was owned
+    charData.eleph.owned = 0;
+    const total = calculateCharResources(charData, true).Eleph ?? 0;
+
+    const content = `${charNames.get(charId)}'s Eleph<br>`
+        + GetLanguageString("label-ownedprefix") + commafy(owned) + "<br>"
+        + "Total cost: " + commafy(total);
+
+    if (box._tippy) {
+        box._tippy.setContent(content);
+    }
+    else {
+        tippy(box, { content: content, theme: "light", allowHTML: true });
+    }
+}
+
 function populateCharResources(charId) {
 
     let mainartisWrapper = document.getElementById('char-mainartis-wrapper');
@@ -4308,8 +4417,9 @@ function populateCharResources(charId) {
                 const wrapDiv = document.createElement('div');
                 wrapDiv.className = "char-resource-wrapper";
                 tippy(wrapDiv, {
-                    content: GetLanguageString("label-ownedprefix") + (ownedMatDict[key] ?? 0),
-                    theme: "light"
+                    content: matName.replace(/_/g, " ") + "<br>" + GetLanguageString("label-ownedprefix") + (ownedMatDict[key] ?? 0),
+                    theme: "light",
+                    allowHTML: true
                 })
 
                 let extraClassName = "";
@@ -4326,7 +4436,12 @@ function populateCharResources(charId) {
                 const resourceImg = document.createElement('img');
                 resourceImg.className = "char-resource-img";
 
-                if (matName.includes("BD") || matName.includes("TN")) {
+                const isEngraveMat = ENGRAVE_MATERIAL_ID.test(key);
+
+                if (isEngraveMat) {
+                    resourceImg.src = "icons/Engrave/" + matName + ".webp";
+                }
+                else if (matName.includes("BD") || matName.includes("TN")) {
                     resourceImg.src = "icons/SchoolMat/" + matName + ".webp";
                 }
                 else if (matName.includes("Workbook")) {
@@ -4355,7 +4470,7 @@ function populateCharResources(charId) {
                 else if (matName.includes(mainMat)) {
                     mainartisWrapper.appendChild(wrapDiv);
                 }
-                else if (matName.includes("favor") || matName.includes("Workbook")) {
+                else if (isEngraveMat || matName.includes("favor") || matName.includes("Workbook")) {
                     miscMatsWrapper.appendChild(wrapDiv)
                 }
                 else {
@@ -4428,6 +4543,7 @@ function populateCharResources(charId) {
         if (resources["Eleph"] > 0) {
             elephText.innerText = commafy(resources["Eleph"]);
             elephText.parentElement.style.display = "";
+            updateElephTooltip(charId);
         }
         else {
             elephText.parentElement.style.display = "none";
@@ -4810,6 +4926,8 @@ function hideResourceDisplays() {
 }
 
 function openGearModal() {
+
+    showEngraveFarmOptions();
     if (!loaded) {
         return;
     }
@@ -4970,6 +5088,10 @@ function updateCells(dict, editable, cellClass, miscClass) {
 
     }
 
+
+    if (cellClass == "gear-count-text") {
+        updateEngraveAp();
+    }
 }
 
 function updateMatDisplay(matName, matValue, editable, type) {
@@ -5243,6 +5365,8 @@ function hideEmpty() {
     hideEmptyCells(artifactTable1);
     hideEmptyCells(artifactTable2);
     hideEmptyCells(workbookTable);
+    hideEmptyCells(document.getElementById("engrave-table-1"));
+    hideEmptyCells(document.getElementById("engrave-table-2"));
 
     for (let i = 0 ; i <= giftsRows ; i++) hideEmptyCells(document.getElementById("gifts-table"+i));
 
@@ -5386,9 +5510,10 @@ function createTable(id, columns, colOffset, rows, rowOffset, tableNavigation, p
                     newCell.id = "mat-" + newP.id;
                 }
 
-                newCell.addEventListener('click', (event) => {
-                    DisplayMatUsers(event.currentTarget.id, newImg.src);
+                newCell.addEventListener('click', () => {
+                    togglePinnedPopup(newCell, () => DisplayMatUsers(newCell.id, newImg.src));
                 })
+                bindHoverPopup(newCell, () => DisplayMatUsers(newCell.id, newImg.src));
 
                 const newInput = document.createElement("input");
                 newInput.className = "resource-input";
@@ -5436,6 +5561,141 @@ function createTable(id, columns, colOffset, rows, rowOffset, tableNavigation, p
     newTable.appendChild(newTbody);
     parent.appendChild(newTable);
 
+}
+
+// ---- Engrave AP calculator (VAT C-12; one stage per colour) ----
+const ENGRAVE_COLOUR_NAMES = ["Red", "Blue", "Yellow", "Purple"];
+let engraveMultiplier = 1;
+let engraveJointRuns = null; // runs per colour from the combined gear solve
+
+function getEngraveFarm() {
+    if (data.engrave_farm?.joint && engraveJointRuns) {
+        return ENGRAVE_COLOUR_NAMES.map(colour => {
+            const runs = engraveJointRuns[colour] ?? 0;
+            return { colour, runs, ap: runs * misc_data.engraveStageAP };
+        });
+    }
+    return ENGRAVE_COLOUR_NAMES.map(colour => {
+        // runs needed is set by whichever tier takes longest
+        const runs = Math.max(...misc_data.engraveRewards.map((reward, i) => {
+            const key = matLookup.revGet(colour + "_" + (i + 1));
+            const need = Math.max((Number(requiredMatDict[key]) || 0) - (Number(ownedMatDict[key]) || 0), 0);
+            return Math.ceil(need / (reward * engraveMultiplier));
+        }));
+        return { colour, runs, ap: runs * misc_data.engraveStageAP };
+    });
+}
+
+function updateEngraveAp() {
+    const farm = getEngraveFarm();
+    const totalAp = farm.reduce((sum, stage) => sum + stage.ap, 0);
+    updateEngraveTooltip(farm);
+    document.getElementById("engrave-farm-energy").innerText = commafy(totalAp);
+}
+
+function SetEngraveMultiplier(multi) {
+    engraveMultiplier = multi;
+    engraveJointRuns = null;
+    updateEngraveAp();
+    if (data.engrave_farm?.joint) SolveGearFarm();
+}
+
+function SetEngraveFarmOption(key, value) {
+    data.engrave_farm = { joint: false, share: 0, ...data.engrave_farm, [key]: value };
+    engraveJointRuns = null;
+    showEngraveFarmOptions();
+    updateEngraveAp();
+    SolveGearFarm();
+}
+
+function showEngraveFarmOptions() {
+    const label = document.getElementById("engrave-joint-label");
+    if (!label._tippy) {
+        tippy(label, {
+            content: "Plans engrave and mission runs together. Blueprints from engrave runs count toward your gear, so you need fewer mission runs.",
+            theme: "light",
+            zIndex: 10000
+        });
+    }
+
+    const { joint = false, share = 0 } = data.engrave_farm ?? {};
+    document.getElementById("engrave-joint").checked = joint;
+    document.getElementById("engrave-share").value = share;
+    document.getElementById("engrave-share").disabled = !joint;
+    showEngraveShareLabel(share);
+}
+
+function showEngraveShareLabel(share) {
+    document.getElementById("engrave-share-label").innerText = share == 0
+        ? "Lowest total AP"
+        : `Engrave ≥ ${share}% · Normal ≤ ${100 - share}%`;
+}
+
+// Adds the engrave stages to the gear LP, so one solve minimises the AP of both.
+function addEngraveStageVariables() {
+    const { joint = false, share = 0 } = data.engrave_farm ?? {};
+    if (!joint) return;
+
+    const exchange = misc_data.universal_blueprint_exchange[data.server == "Global" ? "Global" : "JP"];
+    const gearTypes = ["Hat", "Gloves", "Shoes", "Bag", "Badge", "Hairpin", "Charm", "Watch", "Necklace"];
+    // the box gives a random type, so each type gets the average
+    const ubpPerType = misc_data.engraveRewardsUBP * engraveMultiplier / gearTypes.length;
+
+    const stages = ENGRAVE_COLOUR_NAMES.map(colour => {
+        const variable = { AP: misc_data.engraveStageAP };
+        misc_data.engraveRewards.forEach((reward, i) => {
+            const key = matLookup.revGet(colour + "_" + (i + 1));
+            const need = Math.max((Number(requiredMatDict[key]) || 0) - (Number(ownedMatDict[key]) || 0), 0);
+            if (need > 0) {
+                variable["ENGRAVE_" + key] = reward * engraveMultiplier;
+                ubpCapConstraints["ENGRAVE_" + key] = { min: need };
+            }
+        });
+        modelVariables["VAT_" + colour] = variable;
+        return variable;
+    });
+
+    for (const type of gearTypes) {
+        const tiers = Object.keys(exchange).filter(tier => neededMatDict[tier + "_" + type] > 0);
+        if (tiers.length == 0) continue;
+
+        const pool = "engrave_ubp_" + type;
+        ubpCapConstraints[pool] = { min: 0 };
+        stages.forEach(variable => variable[pool] = ubpPerType);
+
+        for (const tier of tiers) {
+            const gearKey = tier + "_" + type;
+            // the share applies to every item, so surplus of one type can't stand in for another
+            const shareKey = "engraveShare_" + gearKey;
+            if (share > 0) ubpCapConstraints[shareKey] = { min: neededMatDict[gearKey] * share / 100 };
+            modelVariables["VATUBP_" + gearKey] = {
+                [gearKey]: 1 / exchange[tier], [pool]: -1, [shareKey]: 1 / exchange[tier], AP: 0
+            };
+            availableGear[gearKey] = true;
+        }
+    }
+}
+
+function updateEngraveTooltip(farm) {
+    const box = document.getElementById("engrave-ap-display-wrapper");
+    const stages = farm.filter(stage => stage.runs > 0);
+    const runs = stages.reduce((sum, stage) => sum + stage.runs, 0);
+    const ubp = Math.floor(runs * misc_data.engraveRewardsUBP * engraveMultiplier);
+
+    const rows = stages.map(stage =>
+        `<tr><td>${stage.colour}</td><td>${commafy(stage.runs)} runs</td><td>${commafy(stage.ap)} AP</td></tr>`).join("");
+
+    const content = `<b>Engrave farming (${engraveMultiplier}x highest level/wave)</b>`
+        + (runs == 0 ? "<br>No engrave runs needed."
+            : `<table style="margin: 4px auto; border-spacing: 8px 2px">${rows}</table>`
+            + `Also expected: about ${commafy(ubp)} Universal Blueprints (random types)`);
+
+    if (box._tippy) {
+        box._tippy.setContent(content);
+    }
+    else {
+        tippy(box, { content: content, theme: "light", allowHTML: true });
+    }
 }
 
 function updatedResource() {
@@ -5503,8 +5763,78 @@ function updatedResource() {
         document.getElementById("leftover-xp").innerText = commafy(CalculateLeftoverGearXp());
     }
 
+    if (ENGRAVE_MATERIAL_ID.test(dictKey)) {
+        engraveJointRuns = null;
+        updateEngraveAp();
+        if (data.engrave_farm?.joint) SolveGearFarm();
+    }
+
     saveTime = Date.now() + (1000 * 5);
     gearOwnedDirty = true;
+}
+
+// ---- "who needs this" popup: shows on hover, stays open after a click ----
+let popupPinned = false;
+let popupHideTimer = null;
+let popupSource = null; // the item whose list is showing
+
+// click pins the list; clicking the same item again closes it
+function togglePinnedPopup(element, show) {
+    const sameItem = popupPinned && popupSource === element;
+    HidePopup();
+    if (sameItem) return;
+
+    show();
+    popupSource = element;
+    popupPinned = document.getElementById("popup-wrapper").style.display != "none";
+}
+
+function bindHoverPopup(element, show) {
+    if (!window.matchMedia("(hover: hover)").matches) return; // touch: tap only
+
+    element.addEventListener("mouseenter", () => {
+        clearTimeout(popupHideTimer);
+        const stagesOpen = document.getElementById("stages-popup-wrapper").style.display != "none";
+        if (popupPinned || stagesOpen) return;
+
+        HidePopup(); // so an item with no users doesn't keep the previous list up
+        show();
+        popupSource = element;
+        closableAfter = 0; // a hover popup isn't pinned
+    });
+    element.addEventListener("mouseleave", scheduleHoverHide);
+}
+
+function scheduleHoverHide() {
+    clearTimeout(popupHideTimer);
+    popupHideTimer = setTimeout(() => {
+        if (!popupPinned) HidePopup();
+    }, 150);
+}
+
+// for the boxes and rows that open the popup from an onclick attribute in the HTML
+function initHoverPopups() {
+    for (const element of document.querySelectorAll('[onclick^="DisplayMatUsers"], [onclick^="DisplayUeMatUsers"]')) {
+        const show = element.onclick;
+        element.onclick = null; // replaced by the toggle
+        element.addEventListener("click", () => togglePinnedPopup(element, () => show.call(element)));
+        bindHoverPopup(element, () => show.call(element));
+    }
+
+    const popup = document.getElementById("popup-wrapper");
+    popup.addEventListener("mouseenter", () => clearTimeout(popupHideTimer));
+    popup.addEventListener("mouseleave", scheduleHoverHide);
+    popup.addEventListener("click", () => {
+        popupPinned = true;
+        closableAfter = Date.now() + 200;
+    });
+}
+
+function appendOwnedNote(wrapperDiv) {
+    const note = document.createElement("p");
+    note.innerText = "Student totals before owned items, not remaining.";
+    note.style.cssText = "flex-basis: 100%; width: 0; min-width: 100%; margin: 6px 0 0; font-size: 0.75em; text-align: center;";
+    wrapperDiv.appendChild(note);
 }
 
 function DisplayMatUsers(mat, iconUrl) {
@@ -5563,6 +5893,10 @@ function DisplayMatUsers(mat, iconUrl) {
         wrapperDiv.appendChild(charDiv);
     }
 
+    if (matId != "Eligma") {
+        appendOwnedNote(wrapperDiv);
+    }
+
     if (mat == "9999") {
         mat = 'Secret';
     }
@@ -5588,7 +5922,7 @@ function DisplayMatUsers(mat, iconUrl) {
         wrapperDiv.style.top = "";
     }
     else {
-        wrapperDiv.style.top = (20 + Math.round(matOffset.top) + docScrollTop) + "px";
+        wrapperDiv.style.top = (element.offsetHeight + 4 + Math.round(matOffset.top) + docScrollTop) + "px";
         wrapperDiv.style.bottom = "";
     }
 
@@ -5633,12 +5967,14 @@ function DisplayUeMatUsers(type) {
         charImg.src = "icons/Portrait/Icon_" + matUsers[i].charId + ".webp";
 
         let matAmount = document.createElement('p');
-        matAmount.innerText = commafy(matUsers[i].matCount);
+        matAmount.innerText = formatScrimmage(Math.ceil(matUsers[i].matCount / getScrimmageXpPerRun()));
 
         charDiv.appendChild(charImg);
         charDiv.appendChild(matAmount);
         wrapperDiv.appendChild(charDiv);
     }
+
+    appendOwnedNote(wrapperDiv);
 
     // Anchor the popup to the type's aggregate icon (spring-all, hammer-all, barrel-all)
     let element = document.getElementById(type.toLowerCase() + "-all");
@@ -5659,7 +5995,7 @@ function DisplayUeMatUsers(type) {
         wrapperDiv.style.bottom = (document.body.clientHeight - Math.round(matOffset.top) - docScrollTop) + "px";
         wrapperDiv.style.top = "";
     } else {
-        wrapperDiv.style.top = (20 + Math.round(matOffset.top) + docScrollTop) + "px";
+        wrapperDiv.style.top = (element.offsetHeight + 4 + Math.round(matOffset.top) + docScrollTop) + "px";
         wrapperDiv.style.bottom = "";
     }
 
@@ -5671,6 +6007,7 @@ function DisplayUeMatUsers(type) {
 function HidePopup() {
     document.getElementById('popup-wrapper').style.display = 'none';
     closableAfter = 0;
+    popupPinned = false;
 }
 
 function DisplayStageRuns() {
@@ -5695,15 +6032,9 @@ function DisplayStageRuns() {
     disclaimerP2.innerText = GetLanguageString("text-farmenergyinfo2");
     disclaimerP2.style.marginTop = "15px";
 
-    let disclaimerP3 = document.createElement('p');
-    disclaimerP3.innerHTML = "Click \"Fix UBP\" to improve this result.<br>Read changelogs 26.04.23 to 27 for more info."
-    disclaimerP3.style.marginTop = "15px";
-    disclaimerP3.style.color = "red";
-    disclaimerP3.style.fontWeight = "bold";
 
     disclaimerDiv.appendChild(disclaimerP);
     disclaimerDiv.appendChild(disclaimerP2);
-    if (data.apCalc == "Fast") disclaimerDiv.appendChild(disclaimerP3);
     wrapperDiv.appendChild(disclaimerDiv);
 
     for (let i = 0; i < OptimalStageRuns.length; i++) {
@@ -5761,80 +6092,6 @@ function DisplayStageRuns() {
 function HideStagesPopup() {
     document.getElementById('stages-popup-wrapper').style.display = 'none';
     closableAfter = 0;
-}
-
-function dumpUniversalBlueprintsOnHighestTier() {
-    let ubp_rates = misc_data.universal_blueprint_rates
-    let ubp_exchange = misc_data.universal_blueprint_exchange
-    let stage_drops = misc_data.gear_rates
-    const regions = ["JP", "Global"];
-
-    const ratesByRegion = {
-        JP: ubp_rates.JP,
-        Global: ubp_rates.Global
-    };
-
-    const exchByRegion = {};
-
-    for (const r of regions) {
-        const src = ubp_exchange[r];
-        const map = {};
-        for (const k in src) map[+k.slice(1)] = src[k];
-        exchByRegion[r] = map;
-    }
-
-    const out = {};
-
-    for (const stage in stage_drops) {
-
-        const data = stage_drops[stage];
-
-        const jpBP = ratesByRegion.JP?.[stage];
-        const glBP = ratesByRegion.Global?.[stage];
-
-        const jpEx = exchByRegion.JP;
-        const glEx = exchByRegion.Global;
-
-        const copy = new Array(data.length);
-
-        for (let j = 0; j < data.length; j++) {
-
-            const entry = data[j];
-
-            const jpRates = entry.Rates.slice();
-            var glRates = null
-            if (entry.OldRates) glRates = entry.OldRates.slice();
-            else glRates = entry.Rates.slice();
-            if (j === 0) {
-
-                const tier = +entry.Tier;
-
-                const jpX = jpEx[tier];
-                if (jpX && jpBP) {
-                    for (let i = 0; i < jpRates.length; i++) {
-                        jpRates[i] += (jpBP[i] ?? 0) / jpX;
-                    }
-                }
-
-                const glX = glEx[tier];
-                if (glX && glBP) {
-                    for (let i = 0; i < glRates.length; i++) {
-                        glRates[i] += (glBP[i] ?? 0) / glX;
-                    }
-                }
-            }
-
-            copy[j] = {
-                Tier: entry.Tier,
-                Rates: jpRates,
-                OldRates: glRates
-            };
-        }
-
-        out[stage] = copy;
-    }
-
-    return out;
 }
 
 // Adds LP variables for gear blueprints the player already owns.
@@ -5947,47 +6204,30 @@ function GenerateModelVariables(multiplier) {
             // so skipping them upfront shrinks the LP without changing the result.
             // The capacity coefficient on newVariable is only registered once at
             // least one useful exchange var exists for that (stage, gi) pair.
+            // universal blueprints of one type are interchangeable, so they share a pool
             const ubpRates = ubpRatesForRegion?.[world];
             if (ubpRates) {
                 for (let gi = 0; gi < 3; gi++) {
                     const bpRate = (ubpRates[gi] ?? 0) * multiplier;
-                    if (bpRate <= 0) continue;
-
                     const gearType = drops[stage][gi];
-                    const capKey   = `ubp_cap_${stage}_${gi}`;
-                    let   capAdded = false;
+                    const tiers = Object.keys(exchSrc).filter(tier => neededMatDict[tier + "_" + gearType] > 0);
+                    if (bpRate <= 0 || tiers.length == 0) continue;
 
-                    for (const tierStr in exchSrc) {
-                        const tier    = +tierStr.slice(1);
-                        const gearKey = `T${tier}_${gearType}`;
+                    const pool = "ubp_pool_" + gearType;
+                    newVariable[pool] = (newVariable[pool] ?? 0) + bpRate;
+                    ubpCapConstraints[pool] = { min: 0 };
 
-                        // Skip tiers whose gear is not needed.
-                        if (!(neededMatDict[gearKey] > 0)) continue;
-
-                        // First useful tier for this (stage, gi): register capacity.
-                        if (!capAdded) {
-                            newVariable[capKey] = bpRate;
-                            ubpCapConstraints[capKey] = { min: 0 };
-                            capAdded = true;
-                        }
-
-                        const cost    = exchSrc[tierStr];
-                        const varName = `UBP_${stage}_${gi}_T${tier}`;
-                        modelVariables[varName] = {
-                            [gearKey]: 1 / cost,
-                            [capKey]:  -1,
-                            AP:         0
-                        };
+                    for (const tier of tiers) {
+                        const gearKey = tier + "_" + gearType;
+                        modelVariables["UBP_" + gearKey] = { [gearKey]: 1 / exchSrc[tier], [pool]: -1, AP: 0 };
                         availableGear[gearKey] = true;
                     }
                 }
             }
 
-            // Skip stages that contribute nothing to any needed gear (direct or UBP).
-            // The LP ignores such variables anyway; pruning them reduces problem size.
             const hasNeededDirect = Object.keys(newVariable)
-                .some(k => k !== 'AP' && !k.startsWith('ubp_cap') && neededMatDict[k] > 0);
-            const hasUBPVars = Object.keys(newVariable).some(k => k.startsWith('ubp_cap'));
+                .some(k => k !== 'AP' && !k.startsWith('ubp_pool') && neededMatDict[k] > 0);
+            const hasUBPVars = Object.keys(newVariable).some(k => k.startsWith('ubp_pool'));
             if (!hasNeededDirect && !hasUBPVars) continue;
 
             modelVariables[stage] = newVariable;
@@ -5995,58 +6235,6 @@ function GenerateModelVariables(multiplier) {
     }
 
     addOwnedUbpVariables(exchSrc);
-    addOwnedSlcVariables();
-    return;
-}
-
-function GenerateModelVariablesFast(multiplier) {
-    let rates = misc_data.gear_rates;
-    rates = dumpUniversalBlueprintsOnHighestTier(rates)
-    let areas = Object.keys(rates);
-
-    let drops = misc_data.gear_drops;
-
-    modelVariables = {};
-    availableGear = {};
-    ubpCapConstraints = {}; // reset so GenerateGearLinearModel stays clean
-
-    for (let i = 0; i < areas.length; i++) {
-
-        if ((data.server == "Global" && parseInt(areas[i]) > globalMaxWorld) || (data.server == "CN" && parseInt(areas[i]) > cnMaxWorld)) {
-            break;
-        }
-
-        for (let s = 1; s <= 5; s++) {
-
-            let stage = areas[i] + "-" + s;
-            let newVariable = {};
-
-            for (let gr = 0; gr < rates[areas[i]].length; gr++) {
-
-                let tier = rates[areas[i]][gr].Tier;
-
-                let rateArray = rates[areas[i]][gr].Rates;
-                if (data.server == "Global" && rates[areas[i]][gr].OldRates) {
-                    rateArray = rates[areas[i]][gr].OldRates;
-                }
-
-                newVariable["T" + tier + "_" + drops[stage][0]] = rateArray[0] * multiplier;
-                newVariable["T" + tier + "_" + drops[stage][1]] = rateArray[1] * multiplier;
-                newVariable["T" + tier + "_" + drops[stage][2]] = rateArray[2] * multiplier;
-                newVariable["AP"] = 10;
-
-                availableGear["T" + tier + "_" + drops[stage][0]] = true;
-                availableGear["T" + tier + "_" + drops[stage][1]] = true;
-                availableGear["T" + tier + "_" + drops[stage][2]] = true;
-            }
-
-            modelVariables[stage] = newVariable;
-        }
-    }
-
-    const ubp_exchange_fast = misc_data.universal_blueprint_exchange;
-    const region_fast = data.server == "Global" ? "Global" : "JP";
-    addOwnedUbpVariables(ubp_exchange_fast[region_fast]);
     addOwnedSlcVariables();
     return;
 }
@@ -6078,49 +6266,13 @@ function SetMultiplier(multi) {
     SolveGearFarm();
 }
 
-async function SolveGearFarm(apCalc = "Fast") {
-    /*if (!apCalc || gearOwnedDirty) {
-        apCalc = await Swal.fire({
-            icon: "question",
-            title: "Select AP Optimization Method",
-            html: "Slow: More accurate. It tries to use the acquired Universal Blueprints on whichever tiers are still needed. <a style='color:red'>The more blueprints you need, the longer the page will remain frozen while it calcs</a>.<br><br>Fast (Not recommended): Uses UBPs acquired from a stage on the highest tier from that stage. This will tell you to run more stages than you truly need, because when farming 29-2 for Hairpins and Watches, you may not need T10 shoes anymore and could use those shoes UBPs on lower tiers, but this mode uses all shoes UBPs on excess T10...<br><br>Hotkeys:<br>ESC / Wait = Fast.<br>Space / click backdrop = Slow",
-            color: alertColour,
-            showCancelButton: true,
-            confirmButtonText: "Slow",
-            cancelButtonText: "Fast",
-            animation: false,
-            timer: 1250,
-            timerProgressBar: true,
-        })
-        if (await apCalc.isConfirmed || apCalc.dismiss == "backdrop") {
-            apCalc = "Slow"
-            data.apCalc = "Slow"
-        }
-        else {
-            apCalc = "Fast"
-            data.apCalc = "Fast"
-        }
-        apCalc = "Fast"
-    }*/
-    if (apCalc == "Slow") {
-        data.apCalc = "Slow"
-        document.getElementById("nm-apCalcSlow").style.display = "none"
-        await Swal.fire({
-            title: "Calculating...",
-            imageUrl: "icons/Stickers/calculating_" + Math.floor(Math.random() * 8) + ".png",
-            timer: 200,
-            toast: true,
-            animation: false, 
-            showConfirmButton: false
-        })
-        GenerateModelVariables(campaignMultiplier)
-    }
-    else {
-        data.apCalc = "Fast"
-        document.getElementById("nm-apCalcSlow").style.display = ""
-        GenerateModelVariablesFast(campaignMultiplier)
-    }
+async function SolveGearFarm() {
+
+    GenerateModelVariables(campaignMultiplier)
+
     saveToLocalStorage()
+
+    addEngraveStageVariables();
 
     let solution = solver.Solve(GenerateGearLinearModel());
     let solKeys = Object.keys(solution);
@@ -6138,25 +6290,15 @@ async function SolveGearFarm(apCalc = "Fast") {
     }
 
     gearOwnedDirty = false;
+
+    engraveJointRuns = data.engrave_farm?.joint
+        ? Object.fromEntries(ENGRAVE_COLOUR_NAMES.map(colour =>
+            [colour, Math.ceil((solution["VAT_" + colour] ?? 0) - 1e-6)]))
+        : null;
+    updateEngraveAp();
+
     OptimalStageRuns.sort((a, b) => b.runs - a.runs);
     document.getElementById("gear-farm-energy").innerText = commafy(totalAP);
-
-    if (apCalc == "Slow") {
-        let random = Math.floor(Math.random() * 7)
-        let url = "icons/Stickers/result_"
-        if (totalAP < 150000) url += "good"
-        else url += "bad"
-        url += "_" + random + ".png"
-        await Swal.fire({
-            imageUrl: url,
-            timer: 1500,
-            toast: true,
-            imageHeight: 450,
-            backdrop: false,
-            position: "top-end",
-            showConfirmButton: false
-        })
-    }
 }
 
 function updateXP() {
@@ -6219,59 +6361,69 @@ function updateUeXP() {
     totalMin.innerText = commafy(springXP + hammerXP + barrelXP + (needleXP * 1.5));
     totalBonus.innerText = commafy((springXP + hammerXP + barrelXP) * 0.5);
 
-    let springOwned = document.getElementById('owned-spring');
-    let springNeeded = document.getElementById('total-needed-spring');
-    let springRemaining = document.getElementById('remaining-needed-spring');
-    let hammerOwned = document.getElementById('owned-hammer');
-    let hammerNeeded = document.getElementById('total-needed-hammer');
-    let hammerRemaining = document.getElementById('remaining-needed-hammer');
-    let barrelOwned = document.getElementById('owned-barrel');
-    let barrelNeeded = document.getElementById('total-needed-barrel');
-    let barrelRemaining = document.getElementById('remaining-needed-barrel');
-    let needleOwned = document.getElementById('owned-needle');
-    let needleNeeded = document.getElementById('total-needed-needle');
-    let needleRemaining = document.getElementById('remaining-needed-needle');
+    updateUeFarm();
+}
 
-    springOwned.innerText = commafy(springXP * 1.5);
-    hammerOwned.innerText = commafy(hammerXP * 1.5);
-    barrelOwned.innerText = commafy(barrelXP * 1.5);
-    needleOwned.innerText = commafy(needleXP * 1.5);
+// ---- Scrimmage farming (one stage each for Spring, Hammer and Barrel) ----
+const SCRIMMAGE_TYPES = ["Spring", "Hammer", "Barrel"];
+const UE_PART_XP = [10, 50, 200, 1000];
+const UE_BONUS = 1.5; // matching weapon type, or a Firing Pin
 
-    springNeeded.innerText = commafy(neededMatDict["Spring_Xp"] ?? 0);
-    hammerNeeded.innerText = commafy(neededMatDict["Hammer_Xp"] ?? 0);
-    barrelNeeded.innerText = commafy(neededMatDict["Barrel_Xp"] ?? 0);
+let scrimmageMultiplier = 1;
 
-    let springRemNeed = Math.max((neededMatDict["Spring_Xp"] ?? 0) - (springXP * 1.5), 0);
-    let hammerRemNeed = Math.max((neededMatDict["Hammer_Xp"] ?? 0) - (hammerXP * 1.5), 0);
-    let barrelRemNeed = Math.max((neededMatDict["Barrel_Xp"] ?? 0) - (barrelXP * 1.5), 0);
+function SetScrimmageMultiplier(multi) {
+    scrimmageMultiplier = multi;
+    for (const button of document.querySelectorAll(".scrimmage-multi")) {
+        button.classList.toggle("selected", Number(button.dataset.multi) == multi);
+    }
+    updateUeFarm();
+}
 
-    springRemaining.innerText = commafy(springRemNeed);
-    hammerRemaining.innerText = commafy(hammerRemNeed);
-    barrelRemaining.innerText = commafy(barrelRemNeed);
+function getScrimmageXpPerRun() {
+    const baseXp = misc_data.scrimmageRewards.reduce((sum, count, i) => sum + count * UE_PART_XP[i], 0);
+    return baseXp * scrimmageMultiplier * UE_BONUS; // farmed parts are used on their own weapon type
+}
 
-    let needleNeed = springRemNeed + hammerRemNeed + barrelRemNeed;
+function formatScrimmage(runs) {
+    return commafy(runs * misc_data.scrimmageAP) + " (" + commafy(runs) + ")";
+}
 
-    needleNeeded.innerText = commafy(needleNeed) + "*";
+function updateUeFarm() {
+    const xpPerRun = getScrimmageXpPerRun();
+    const remaining = {};
+    let spare = getTotalUeOfType("Needle") * UE_BONUS; // Firing Pins work on anything
 
-    let needleRemNeed = Math.max(needleNeed - (needleXP * 1.5), 0);
+    for (const type of SCRIMMAGE_TYPES) {
+        const owned = getTotalUeOfType(type) * UE_BONUS;
+        const need = neededMatDict[type + "_Xp"] ?? 0;
+        remaining[type] = Math.max(need - owned, 0);
+        // surplus parts can feed other weapon types, without the bonus
+        spare += Math.max(owned - need, 0) / UE_BONUS;
+    }
 
-    needleRemaining.innerText = commafy(needleRemNeed);
+    const runsFor = xp => Math.ceil(xp / xpPerRun);
+    const runsBefore = SCRIMMAGE_TYPES.reduce((sum, type) => sum + runsFor(remaining[type]), 0);
 
-    let allOwned = document.getElementById('owned-all');
-    let allNeeded = document.getElementById('total-needed-all');
-    let allRemaining = document.getElementById('remaining-needed-all');
+    // give spare XP to the largest need first, which evens out tickets between stages
+    const order = [...SCRIMMAGE_TYPES].sort((a, b) => remaining[b] - remaining[a]);
+    for (let i = 0; i < order.length && spare > 0; i++) {
+        const top = remaining[order[0]];
+        const next = i + 1 < order.length ? remaining[order[i + 1]] : 0;
+        const cut = Math.min(top - next, spare / (i + 1));
+        for (let j = 0; j <= i; j++) remaining[order[j]] -= cut;
+        spare -= cut * (i + 1);
+    }
 
-    allNeeded.innerText = commafy(needleRemNeed);
+    let totalRuns = 0;
+    for (const type of SCRIMMAGE_TYPES) {
+        const runs = runsFor(remaining[type]);
+        totalRuns += runs;
+        document.getElementById("farm-" + type.toLowerCase()).innerText = formatScrimmage(runs);
+    }
 
-    let remOwned = Math.max(Math.floor(((springXP * 1.5) - (neededMatDict["Spring_Xp"] ?? 0)) / 3 * 2), 0) +
-        Math.max(Math.floor(((hammerXP * 1.5) - (neededMatDict["Hammer_Xp"] ?? 0)) / 3 * 2), 0) +
-        Math.max(Math.floor(((barrelXP * 1.5) - (neededMatDict["Barrel_Xp"] ?? 0)) / 3 * 2), 0) +
-        Math.max(((needleXP * 1.5) - needleNeed), 0);
-
-    allOwned.innerText = commafy(remOwned) + "*";
-
-    allRemaining.innerText = commafy(Math.max(needleRemNeed - remOwned, 0));
-
+    const saved = runsBefore - totalRuns;
+    document.getElementById("farm-needle").innerText = saved > 0 ? "saves " + formatScrimmage(saved) : "-";
+    document.getElementById("farm-all").innerText = formatScrimmage(totalRuns);
 }
 
 function getTotalUeOfType(type) {
@@ -6310,9 +6462,13 @@ function calculateCharResources(charData, output) {
     calcGearCost(charObj, charData.current?.gear2, charData.target?.gear2, 2, charMatDict);
     calcGearCost(charObj, charData.current?.gear3, charData.target?.gear3, 3, charMatDict);
 
-    calcMysticCost(charData.current?.star, charData.target?.star, charMatDict);
+    // never let a lower target give a negative cost
+    calcMysticCost(charData.current?.star, Math.max(charData.current?.star, charData.target?.star), charMatDict);
 
     calcUECost(charObj, charData.current?.ue, charData.target?.ue, charData.current?.ue_level, charData.target?.ue_level, charMatDict);
+
+    // before the Eleph owned/eligma/shop maths: the last engrave level costs Eleph
+    calcEngraveCost(charId, charData.current?.engrave, charData.target?.engrave, charMatDict);
 
     let purchaseData = misc_data.shop_characters[charId];
     let currency, amount, cost, times;
@@ -6410,6 +6566,11 @@ function calcSkillCost(characterObj, skill, current, target, matDict) {
     let curLevel = parseInt(current);
     let tarLevel = parseInt(target);
 
+    // only students with engrave can go to EX 6
+    if (skillType == "ex") {
+        tarLevel = Math.min(tarLevel, getExMax(characterObj.Id));
+    }
+
     if (curLevel == 0 && tarLevel > 0) {
         curLevel = 1;
     }
@@ -6430,14 +6591,14 @@ function calcSkillCost(characterObj, skill, current, target, matDict) {
                 matDict["Credit"] = 0;
             }
 
-            matDict["Credit"] += misc_data.skill_credit_cost[skillType][s - 1];
+            matDict["Credit"] += misc_data.skill_credit_cost[skillType][s - 1] ?? 0;
         }
         
 
         let costObj = skillMaterials[s - 1];  // skillObj["Level" + s];
         if (costObj == undefined) {
             // console.log("Error: Skill Level data missing") // expand error later
-            return null;
+            continue;
         }
 
         // let costObj = levelObj["LevelUpMats"];
@@ -6455,6 +6616,24 @@ function calcSkillCost(characterObj, skill, current, target, matDict) {
                 matDict[item] += skillMaterialAmounts[s - 1][i];
             }
         }
+    }
+}
+
+function calcEngraveCost(charId, current, target, matDict) {
+    const materials = getEngraveMaterials(charId);
+    if (!materials) return;
+
+    const from = parseInt(current) || 0;
+    const to = Math.min(parseInt(target) || 0, getEngraveMax(charId));
+
+    for (let level = from; level < to; level++) {
+        matDict["Credit"] = (matDict["Credit"] ?? 0) + misc_data.engraveCost[level];
+
+        materials[level].forEach((item, i) => {
+            // anything that isn't an engrave material is the student's Eleph
+            const key = matLookup.get(item) ? item : "Eleph";
+            matDict[key] = (matDict[key] ?? 0) + misc_data.engraveMaterialAmount[level][i];
+        });
     }
 }
 
@@ -7368,6 +7547,7 @@ function convertEriduToFork(eriduData, currentData) {
                 ue_level:           curUeLevel,
                 bond:               String(currentBond),
                 ex:                 String(Ex.current),
+                engrave:            Number(Ex.current) >= EX_ENGRAVE_MAX ? ENGRAVE_MAX : (currentChar?.current?.engrave ?? 0),
                 basic:              String(Public.current),
                 passive:            String(Passive.current),
                 sub:                String(ExtraPassive.current),
@@ -7387,6 +7567,7 @@ function convertEriduToFork(eriduData, currentData) {
                 ue_level:           tgtUeLevel,
                 bond:               targetBond,
                 ex:                 String(Ex.target),
+                engrave:            Number(Ex.target) >= EX_ENGRAVE_MAX ? ENGRAVE_MAX : (currentChar?.target?.engrave ?? 0),
                 basic:              String(Public.target),
                 passive:            String(Passive.target),
                 sub:                String(ExtraPassive.target),
@@ -7428,7 +7609,7 @@ function convertEriduToFork(eriduData, currentData) {
     const uematPattern = /^T[1-4]_(Spring|Hammer|Barrel|Needle)$/;
     if (currentData) {
         for (const key of Object.keys(currentData.owned_materials || {})) {
-            if (ubpPattern.test(key) || slcPattern.test(key) || uematPattern.test(key)) {
+            if (ubpPattern.test(key) || slcPattern.test(key) || uematPattern.test(key) || ENGRAVE_MATERIAL_ID.test(key)) {
                 alwaysKeepMatKeys.add(key);
             }
         }
@@ -7719,7 +7900,7 @@ function getOrder() {
 
 }
 
-function formatLevel(type, level) {
+function formatLevel(type, level, exMax = EX_BASE_MAX) {
 
     if (type == "Other") {
         if (level == "10" || level == 10) {
@@ -7727,7 +7908,7 @@ function formatLevel(type, level) {
         }
     }
     else if (type == "Ex") {
-        if (level == "5" || level == 5) {
+        if (level == exMax) {
             return "M";
         }
     }
@@ -8262,6 +8443,20 @@ function ApplyBulkUpdate(bulkUpdate) {
                     }
                 }
             }
+
+            const engraveAvailable = hasEngrave(bulkChars[i]);
+            for (const side of [cc, ct]) {
+                if (!engraveAvailable) {
+                    if (parseInt(side.ex) > EX_BASE_MAX) side.ex = EX_BASE_MAX;
+                }
+                else if (parseInt(side.ex) >= EX_ENGRAVE_MAX) {
+                    side.engrave = ENGRAVE_MAX;
+                }
+            }
+            for (const side of [cc, ct]) {
+                if (parseInt(side.engrave) > getEngraveMax(bulkChars[i])) side.engrave = getEngraveMax(bulkChars[i]);
+            }
+            if (parseInt(ct.engrave || 0) < parseInt(cc.engrave || 0)) ct.engrave = cc.engrave;
 
             let charInfoObj = charlist[bulkChars[i]];
 

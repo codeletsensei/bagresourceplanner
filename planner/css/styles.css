@@ -467,6 +467,31 @@ label {
     width: 30px;
 }
 
+.sub-engrave {
+    background-color: #ffe9b899;
+    border-radius: 10px;
+    margin-right: 4px;
+}
+
+.dark-theme .sub-engrave {
+    background-color: #4a4130;
+}
+
+/* same height as .skill-img so the inputs line up with the skill inputs */
+.engrave-hint {
+    height: 50px;
+    line-height: 50px;
+    margin: 0;
+    font-size: 0.7em;
+    white-space: nowrap;
+}
+
+#engrave-tables {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+}
+
 .star-icon {
     max-width: 30px;
     max-height: 30px;
@@ -2700,4 +2725,102 @@ input.filter-option {
   content: attr(placeholder);
   pointer-events: none;
   display: block;
+}
+
+/* skills + engrave: fixed padding, because % padding isn't counted when the box
+   sizes itself to its columns, which pushed Sub past the border */
+#content-9 .sub-skill {
+    padding: 0 6px;
+}
+
+@media (max-width: 800px) {
+    #content-9 .sub-skill {
+        padding: 0 1px;
+    }
+
+    #content-9 .sub-skill:last-of-type {
+        margin-right: 0;
+    }
+}
+
+/* match the spacing between the other boxes in the character modal */
+@media (min-width: 801px) {
+    #content-9 {
+        margin-right: 24px;
+    }
+}
+
+.table-border {
+    box-sizing: border-box;
+    border: 2px solid #888;
+    border-radius: 10px;
+    padding: 6px;
+    margin-bottom: 10px;
+}
+
+/* fixed icon size, so the counts stay readable while engrave icons are missing */
+#engrave-tables .gear-icon {
+    width: 60px;
+    height: 47px;
+}
+
+/* multiplier + AP total share one border, and stay together when the layout wraps */
+.farm-group {
+    display: flex;
+    flex-direction: column;
+    width: 90%;
+    max-width: 250px;
+    margin-bottom: 10px;
+    border: 1px solid grey;
+}
+
+.farm-group .resource-box {
+    width: 100%;
+    margin-bottom: 0;
+    border: none;
+}
+
+.farm-group:not(:has(> .resource-box:not([style*="display: none"]))) {
+    display: none;
+}
+
+/* grow with the table, so the border reaches T10 */
+#table-parent-4 {
+    min-width: max-content;
+}
+
+/* above the navbar (z-index 11), using the height it covered */
+#gearModal {
+    z-index: 12;
+    box-sizing: border-box;
+    padding-top: 2vh;
+    padding-bottom: 2vh;
+}
+
+/* popups opened from the gear window must sit above it (z-index 12) */
+.show-stage-runs,
+.show-mat-chars {
+    z-index: 14;
+}
+
+/* the narrower farming table needs a fixed icon size */
+#ue-needed-table .ue-icon {
+    width: 50px;
+    height: 40px;
+    object-fit: contain;
+}
+
+.scrimmage-multi {
+    padding: 4px 8px;
+    margin-right: 2px;
+    cursor: pointer;
+    color: inherit;
+    background: transparent;
+    border: 1px solid #888;
+    border-radius: 4px;
+}
+
+.scrimmage-multi.selected {
+    background: #3b82c4;
+    color: white;
 }

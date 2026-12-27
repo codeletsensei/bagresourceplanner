@@ -195,6 +195,11 @@ function validateInputBasic(input_id, max, min, checkonly) {
         }
     }
 
+    // character window: a value over the limit becomes the limit instead of being rejected
+    if (!checkonly && inputElement.closest("#characterModal") && parseInt(inputElement.value) > parseInt(max)) {
+        inputElement.value = max;
+    }
+
     if (inputElement.value.length > max?.length) {
         if (checkonly) {
             return "too_long";
@@ -464,6 +469,9 @@ function InitInputValidation() {
                     })
                 }
 
+                // not while typing in an engrave box: "4" on the way to "46" would drop EX
+                if (location == "characterModal" && !key.startsWith("engrave")) syncEngrave();
+
                 updateTooltip(modalCharID, key);
             })
 
@@ -499,6 +507,7 @@ function InitInputValidation() {
                 }
 
                 if (location == "characterModal" && result == "validated") {
+                    syncEngrave(event.target.id)
                     populateCharResources(modalCharID)
 
                     if (event.target.id == "input_gear1_current" || event.target.id == "input_gear2_current" || event.target.id == "input_gear3_current") {

@@ -454,10 +454,10 @@ function updateInfoDisplay(charId, idInject, charData) {
 
     // var charData = data.characters[dataCharIndex[charId]];
 
-    var skillCurrent = formatLevel("Ex", charData.current?.ex) + formatLevel("Other", charData.current?.basic) +
+    var skillCurrent = formatLevel("Ex", charData.current?.ex, getExMax(charId)) + formatLevel("Other", charData.current?.basic) +
         formatLevel("Other", charData.current?.passive) + formatLevel("Other", charData.current?.sub);
 
-    var skillTarget = formatLevel("Ex", charData.target?.ex) + formatLevel("Other", charData.target?.basic) +
+    var skillTarget = formatLevel("Ex", charData.target?.ex, getExMax(charId)) + formatLevel("Other", charData.target?.basic) +
         formatLevel("Other", charData.target?.passive) + formatLevel("Other", charData.target?.sub);
 
     var gearCurrent = formatLevel("Gear", charData.current?.gear1) + formatLevel("Gear", charData.current?.gear2) + formatLevel("Gear", charData.current?.gear3);

@@ -234,7 +234,13 @@ const matLookup = new TwoWayMap({
     5033: "favor_33_3",
     5034: "favor_34_3",
 
-    9999: "Secret"
+    9999: "Secret",
+
+    // Engrave materials: 10010T0C, T = tier - 1, C = colour
+    10010001: "Red_1", 10010101: "Red_2", 10010201: "Red_3", 10010301: "Red_4",
+    10010002: "Blue_1", 10010102: "Blue_2", 10010202: "Blue_3", 10010302: "Blue_4",
+    10010003: "Yellow_1", 10010103: "Yellow_2", 10010203: "Yellow_3", 10010303: "Yellow_4",
+    10010004: "Purple_1", 10010104: "Purple_2", 10010204: "Purple_3", 10010304: "Purple_4"
 });
 
 const additionalEquipMap = {
@@ -268,7 +274,39 @@ const gearLookup = ["UBP_Hat", "UBP_Gloves", "UBP_Shoes", "UBP_Bag", "UBP_Badge"
     "T9_Hat", "T9_Gloves", "T9_Shoes", "T9_Bag", "T9_Badge", "T9_Hairpin", "T9_Charm", "T9_Watch", "T9_Necklace",
     "T10_Hat", "T10_Gloves", "T10_Shoes", "T10_Bag", "T10_Badge", "T10_Hairpin", "T10_Charm", "T10_Watch", "T10_Necklace"]
 
+const ENGRAVE_MATERIAL_ID = /^10010[0-3]0[1-4]$/;
+const ENGRAVE_MAX = 46;      // engrave level that unlocks EX 6
+const EX_BASE_MAX = 5;
+const EX_ENGRAVE_MAX = 6;
+
+// Engrave material colour follows attack type; quantities are the same for everyone.
+function getEngraveMaterials(charId) {
+    const colour = { Explosion: 1, Mystic: 2, Pierce: 3, Sonic: 4 }[charlist?.[charId]?.BulletType];
+    if (colour === undefined) return null;
+
+    const id = tier => 10010000 + (tier - 1) * 100 + colour;
+    return Array.from({ length: ENGRAVE_MAX }, (_, i) =>
+        i < 9 ? [id(1)] : i < 24 ? [id(1), id(2)] : i < 39 ? [id(2), id(3)] : i < 45 ? [id(3), id(4)] : ["Eleph"]);
+}
+
+function hasEngrave(charId) {
+    return getEngraveMaterials(charId) !== null;
+}
+
+// EX 6 exists only for students with a fifth EX material entry in students.min.json
+function getExMax(charId) {
+    const charObj = charlist?.[charId];
+    const hasEx6 = charObj?.SkillExMaterial?.length >= 5 && charObj?.SkillExMaterialAmount?.length >= 5;
+    return hasEx6 ? EX_ENGRAVE_MAX : EX_BASE_MAX;
+}
+
+function getEngraveMax(charId) {
+    if (!hasEngrave(charId)) return 0;
+    return getExMax(charId) == EX_ENGRAVE_MAX ? ENGRAVE_MAX : ENGRAVE_MAX - 1;
+}
+
 var rowColours = {
+    "Red": "#ec7d7966", "Blue": "#9ebdfa66", "Yellow": "#f7e28866", "Purple": "#ca96e066",
     "Abydos": "#9ce4fc66", "Gehenna": "#ec7d7966", "Millennium": "#9ebdfa66", "Trinity": "#fcd19c66", "Hyakkiyako": "#f0a8c466", "Arius": "#dbdad85e",
     "Shanhaijing": "#b4feca66", "Red Winter": "#d98c9e66", "Valkyrie": "#a1a9e166", "Highlander": "#5A5770", "Wildhunt": "#5A5A46", "Odyssey": "#9ce4fc66", "Nebra": "#99919466", "Phaistos": "#fdf7e766", "Wolfsegg": "#93a5f266",
     "Nimrud": "#67e4ef66", "Mandragora": "#a1ede566", "Rohonc": "#c9ab9366", "Aether": "#ca96e066", "Antikythera": "#f7e28866",
@@ -307,7 +345,7 @@ class Student {
         });
         student.enabled = version1.enabled;
 
-        const props = ['level', 'bond', 'star', 'ue', 'ue_level', 'ex', 'basic', 'passive', 'sub', 'gear1', 'gear2', 'gear3', "bondgear", "potentialmaxhp", "potentialattack", "potentialhealpower"]
+        const props = ['level', 'bond', 'star', 'ue', 'ue_level', 'ex', 'basic', 'passive', 'sub', 'gear1', 'gear2', 'gear3', "bondgear", "potentialmaxhp", "potentialattack", "potentialhealpower", "engrave"]
         var cur = [];
         var tar = [];
         for (var prop of props) {
@@ -353,7 +391,7 @@ class ElephInfo {
 
 class StudentInvestment {
 
-    constructor(level, bond, star, ue, ue_level, ex, basic, passive, sub, gear1, gear2, gear3, bondgear, potentialmaxhp, potentialattack, potentialhealpower) {
+    constructor(level, bond, star, ue, ue_level, ex, basic, passive, sub, gear1, gear2, gear3, bondgear, potentialmaxhp, potentialattack, potentialhealpower, engrave) {
         this.level = level;
         this.bond = bond;
         this.star = star;
@@ -370,6 +408,7 @@ class StudentInvestment {
         this.potentialmaxhp = potentialmaxhp;
         this.potentialattack = potentialattack;
         this.potentialhealpower = potentialhealpower;
+        this.engrave = engrave;
     }
 
     static Default(characterInfo) {
@@ -391,6 +430,7 @@ class StudentInvestment {
             0,
             0,
             0,
+            0,
             0
         ];
 
@@ -406,7 +446,7 @@ class StudentInvestment {
 
         defaultTarget.bond = inputValidation.bond_target.default;
         defaultTarget.level = inputValidation.level_target.default;
-        defaultTarget.star = characterInfo?.BaseStar ?? 1;
+        defaultTarget.star = characterInfo?.StarGrade ?? 1;
         defaultTarget.ue = 0;
         defaultTarget.ue_level = inputValidation.ue_level_target.default;
 
@@ -418,6 +458,8 @@ class StudentInvestment {
         defaultTarget.potentialmaxhp = inputValidation.potentialmaxhp_target.default;
         defaultTarget.potentialattack = inputValidation.potentialattack_target.default;
         defaultTarget.potentialhealpower = inputValidation.potentialhealpower_target.default;
+
+        defaultTarget.engrave = 0;
 
         return defaultTarget
     }
@@ -830,6 +872,35 @@ const inputValidation = {
         "Down": "bulk-input_ex_current",
         "Right": "bulk-input_ue_level_current"
     },
+    "engrave": {
+        id: "input_engrave_current",
+        location: "characterModal",
+        min: "0",
+        max: "46",
+        default: "0",
+        name: "Engrave",
+        "navigation": "direct",
+        "Up": "input_level_target",
+        "Left": "input_level_target",
+        "Down": "input_engrave_target",
+        "Right": "input_ex_current"
+    },
+    "engrave_target": {
+        id: "input_engrave_target",
+        location: "characterModal",
+        min: "0",
+        max: "46",
+        default: "0",
+        name: "Engrave Target",
+        requisite: {
+            "engrave": { type: "input", compare: "equal_greater", mode: "direct", sanitise: true }
+        },
+        "navigation": "direct",
+        "Up": "input_engrave_current",
+        "Left": "input_engrave_current",
+        "Down": "input_ex_current",
+        "Right": "input_ex_target"
+    },
     "ex": {
         id: "input_ex_current",
         location: "characterModal",
@@ -868,7 +939,7 @@ const inputValidation = {
         id: "bulk-input_ex_current",
         location: "bulkEditModal",
         min: "1",
-        max: "5",
+        max: "6",
         default: "1",
         blankable: true,
         name: "EX",
@@ -882,7 +953,7 @@ const inputValidation = {
         id: "bulk-input_ex_target",
         location: "bulkEditModal",
         min: "1",
-        max: "5",
+        max: "6",
         default: "1",
         blankable: true,
         name: "EX Target",
@@ -1359,6 +1430,25 @@ const inputValidation = {
         "Left": "bulk-input_gear2_target",
         "Down": "bulk-input_ue_level_current"
     },
+    // engrave inputs (gear window): Tab and arrows loop among themselves
+    ...Object.fromEntries(
+        ["Red", "Blue", "Yellow", "Purple"]
+            .flatMap(colour => [1, 2, 3, 4].map(tier => `input-${colour}_${tier}`))
+            .map((id, index, order) => [
+                id.slice("input-".length),
+                {
+                    id: id,
+                    location: "gearModal",
+                    min: "0",
+                    max: "99999",
+                    navigation: "gearTable",
+                    Left: order[(index + order.length - 1) % order.length],
+                    Right: order[(index + 1) % order.length],
+                    Up: order[(index + order.length - 8) % order.length],
+                    Down: order[(index + 8) % order.length]
+                }
+            ])
+    ),
     ...Object.fromEntries(
         [
             "BD_1_Hyakkiyako",
