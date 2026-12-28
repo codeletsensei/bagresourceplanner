@@ -16,7 +16,7 @@
     <meta http-equiv="Cache-Control" content="no-cache">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/styles.css?q=47">
+    <link rel="stylesheet" href="css/styles.css?q=48">
     <title>/bag/ Resource Planner - a fork of Justin163's planner</title>
     <style id="toggleViewStyle" class="modifyable"></style>
     <script src="packages/jquery/jquery.min.js"></script>
@@ -32,7 +32,7 @@
     <link rel="stylesheet" href="packages/tippyjs/light.css" />
     <script src="js/config.js?q=37" defer></script>
     <script src="js/common.js?q=20" defer></script>
-    <script src="js/pageLogic.js?q=171" defer></script>
+    <script src="js/pageLogic.js?q=172" defer></script>
     <script src="js/filters.js?q=9" defer></script>
     <script src="js/lzma_worker.js?q=1" defer></script>
     <!--<script src="js/cloudAPI.js?q=6" defer></script>-->
@@ -1036,7 +1036,7 @@
                 </div>
                 </div>
                 <div class="resource-box" style="flex-direction: column;">
-                    <label id="engrave-joint-label"><input type="checkbox" id="engrave-joint" onchange="SetEngraveFarmOption('joint', this.checked)"> Engrave + Missions</label>
+                    <label id="engrave-joint-label"><input type="checkbox" id="engrave-joint" onchange="SetEngraveFarmOption('joint', this.checked)"> VAT + Missions</label>
                     <input type="range" id="engrave-share" min="0" max="100" step="5" value="0"
                         oninput="showEngraveShareLabel(Number(this.value))" onchange="SetEngraveFarmOption('share', Number(this.value))">
                     <p id="engrave-share-label" style="text-align: center; margin: 0;"></p>
@@ -1223,27 +1223,33 @@
                                 <th>
                                     <button type="button" class="scrimmage-multi selected" data-multi="1" onclick="SetScrimmageMultiplier(1)">1x</button><button type="button" class="scrimmage-multi" data-multi="2" onclick="SetScrimmageMultiplier(2)">2x</button><button type="button" class="scrimmage-multi" data-multi="3" onclick="SetScrimmageMultiplier(3)">3x</button>
                                 </th>
-                                <th style="padding: 0 1em;">Expected AP (runs)</th>
+                                <th style="padding: 0 1em;">Expected AP (runs) needed</th>
+                                <th style="padding: 0 1em;">Spare XP (runs)</th>
                             </tr>
                             <tr id="row-Spring-needed" onclick="DisplayUeMatUsers('Spring')" style="cursor: pointer;">
                                 <td><img draggable="false" class="ue-icon" src="icons/LevelPart/Spring_All.png" id="spring-all"></td>
                                 <td><p id="farm-spring"></p></td>
+                                <td><p id="spare-spring"></p></td>
                             </tr>
                             <tr id="row-Hammer-needed" onclick="DisplayUeMatUsers('Hammer')" style="background-color: #84848436; cursor: pointer;">
                                 <td><img draggable="false" class="ue-icon" src="icons/LevelPart/Hammer_All.png" id="hammer-all"></td>
                                 <td><p id="farm-hammer"></p></td>
+                                <td><p id="spare-hammer"></p></td>
                             </tr>
                             <tr id="row-Barrel-needed" onclick="DisplayUeMatUsers('Barrel')" style="cursor: pointer;">
                                 <td><img draggable="false" class="ue-icon" src="icons/LevelPart/Barrel_All.png" id="barrel-all"></td>
                                 <td><p id="farm-barrel"></p></td>
+                                <td><p id="spare-barrel"></p></td>
                             </tr>
                             <tr id="row-Needle-needed" style="border-top: solid #f5f5f58c;">
                                 <td><img draggable="false" class="ue-icon" src="icons/LevelPart/Needle_All.png" id="needle-all"></td>
                                 <td><p id="farm-needle"></p></td>
+                                <td><p id="spare-needle"></p></td>
                             </tr>
                             <tr id="row-All-needed">
                                 <td class="display-string" data-id="label-scrimmagetotal"></td>
                                 <td><p id="farm-all"></p></td>
+                                <td></td>
                             </tr>
                         </tbody>
                     </table>

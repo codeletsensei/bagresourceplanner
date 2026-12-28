@@ -2824,3 +2824,29 @@ input.filter-option {
     background: #3b82c4;
     color: white;
 }
+
+/* gear window: the side column takes the space that's left, so nothing scrolls sideways */
+#gearModal #other-resource-wrapper {
+    right: 0 !important;
+}
+
+@media (min-width: 801px) {
+    #gearModal #other-resource-wrapper {
+        flex: 1 1 200px;
+        width: auto;
+        min-width: 0;
+    }
+}
+
+#engrave-tables {
+    flex-wrap: wrap;
+}
+
+/* the gear section has to be as wide as its table, or the side column lands on T10 */
+@media (min-width: 801px) {
+    #gearModal .modal-section-wrapper.gear-section:not(.table-border) {
+        display: block;
+        flex: 0 0 auto;
+        min-width: max-content;
+    }
+}

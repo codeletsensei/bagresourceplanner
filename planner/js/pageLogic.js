@@ -5612,7 +5612,7 @@ function showEngraveFarmOptions() {
     const label = document.getElementById("engrave-joint-label");
     if (!label._tippy) {
         tippy(label, {
-            content: "Plans engrave and mission runs together. Blueprints from engrave runs count toward your gear, so you need fewer mission runs.",
+            content: "Plans VAT and mission runs together. Blueprints from VAT runs count toward your gear, so you need fewer mission runs.",
             theme: "light",
             zIndex: 10000
         });
@@ -5628,7 +5628,7 @@ function showEngraveFarmOptions() {
 function showEngraveShareLabel(share) {
     document.getElementById("engrave-share-label").innerText = share == 0
         ? "Lowest total AP"
-        : `Engrave ≥ ${share}% · Normal ≤ ${100 - share}%`;
+        : `VAT ≥ ${share}% · Normal ≤ ${100 - share}%`;
 }
 
 // Adds the engrave stages to the gear LP, so one solve minimises the AP of both.
@@ -5685,8 +5685,8 @@ function updateEngraveTooltip(farm) {
     const rows = stages.map(stage =>
         `<tr><td>${stage.colour}</td><td>${commafy(stage.runs)} runs</td><td>${commafy(stage.ap)} AP</td></tr>`).join("");
 
-    const content = `<b>Engrave farming (${engraveMultiplier}x highest level/wave)</b>`
-        + (runs == 0 ? "<br>No engrave runs needed."
+    const content = `<b>VAT farming (${engraveMultiplier}x highest level/wave)</b>`
+        + (runs == 0 ? "<br>No VAT runs needed."
             : `<table style="margin: 4px auto; border-spacing: 8px 2px">${rows}</table>`
             + `Also expected: about ${commafy(ubp)} Universal Blueprints (random types)`);
 
@@ -6388,6 +6388,12 @@ function formatScrimmage(runs) {
     return commafy(runs * misc_data.scrimmageAP) + " (" + commafy(runs) + ")";
 }
 
+function showSpareXp(type, xp) {
+    const cell = document.getElementById("spare-" + type.toLowerCase());
+    cell.innerText = (xp > 0 ? "+" : xp < 0 ? "-" : "") + commafy(Math.abs(Math.round(xp)))
+        + " (" + commafy(Math.ceil(Math.abs(xp) / getScrimmageXpPerRun())) + ")";
+}
+
 function updateUeFarm() {
     const xpPerRun = getScrimmageXpPerRun();
     const remaining = {};
@@ -6397,9 +6403,12 @@ function updateUeFarm() {
         const owned = getTotalUeOfType(type) * UE_BONUS;
         const need = neededMatDict[type + "_Xp"] ?? 0;
         remaining[type] = Math.max(need - owned, 0);
+        showSpareXp(type, owned - need); // negative means short
         // surplus parts can feed other weapon types, without the bonus
         spare += Math.max(owned - need, 0) / UE_BONUS;
     }
+
+    showSpareXp("Needle", getTotalUeOfType("Needle") * UE_BONUS);
 
     const runsFor = xp => Math.ceil(xp / xpPerRun);
     const runsBefore = SCRIMMAGE_TYPES.reduce((sum, type) => sum + runsFor(remaining[type]), 0);
