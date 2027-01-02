@@ -949,6 +949,116 @@ const inputValidation = {
         "Down": "bulk-input_ex_target",
         "Right": "bulk-input_basic_current"
     },
+    "bulk-engrave": {
+        id: "bulk-input_engrave_current",
+        location: "bulkEditModal",
+        min: "0",
+        max: "46",
+        default: "0",
+        blankable: true,
+        name: "Engrave",
+        requisite: {},
+    },
+    "bulk-engrave_target": {
+        id: "bulk-input_engrave_target",
+        location: "bulkEditModal",
+        min: "0",
+        max: "46",
+        default: "0",
+        blankable: true,
+        name: "Engrave Target",
+        requisite: {
+            "bulk-engrave": { type: "input", compare: "equal_greater", mode: "direct", sanitise: true }
+        },
+    },
+    "bulk-bondgear": {
+        id: "bulk-input_bondgear_current",
+        location: "bulkEditModal",
+        min: "0",
+        max: "2",
+        default: "0",
+        blankable: true,
+        name: "Bondgear",
+        requisite: {},
+    },
+    "bulk-bondgear_target": {
+        id: "bulk-input_bondgear_target",
+        location: "bulkEditModal",
+        min: "0",
+        max: "2",
+        default: "0",
+        blankable: true,
+        name: "Bondgear Target",
+        requisite: {
+            "bulk-bondgear": { type: "input", compare: "equal_greater", mode: "direct", sanitise: true }
+        },
+    },
+    "bulk-potentialmaxhp": {
+        id: "bulk-input_potentialmaxhp_current",
+        location: "bulkEditModal",
+        min: "0",
+        max: "25",
+        default: "0",
+        blankable: true,
+        name: "HP Limit Break",
+        requisite: {},
+    },
+    "bulk-potentialmaxhp_target": {
+        id: "bulk-input_potentialmaxhp_target",
+        location: "bulkEditModal",
+        min: "0",
+        max: "25",
+        default: "0",
+        blankable: true,
+        name: "HP Limit Break Target",
+        requisite: {
+            "bulk-potentialmaxhp": { type: "input", compare: "equal_greater", mode: "direct", sanitise: true }
+        },
+    },
+    "bulk-potentialattack": {
+        id: "bulk-input_potentialattack_current",
+        location: "bulkEditModal",
+        min: "0",
+        max: "25",
+        default: "0",
+        blankable: true,
+        name: "ATK Limit Break",
+        requisite: {},
+    },
+    "bulk-potentialattack_target": {
+        id: "bulk-input_potentialattack_target",
+        location: "bulkEditModal",
+        min: "0",
+        max: "25",
+        default: "0",
+        blankable: true,
+        name: "ATK Limit Break Target",
+        requisite: {
+            "bulk-potentialattack": { type: "input", compare: "equal_greater", mode: "direct", sanitise: true }
+        },
+    },
+    "bulk-potentialhealpower": {
+        id: "bulk-input_potentialhealpower_current",
+        location: "bulkEditModal",
+        min: "0",
+        max: "25",
+        default: "0",
+        blankable: true,
+        name: "Heal Limit Break",
+        requisite: {},
+    },
+    "bulk-potentialhealpower_target": {
+        id: "bulk-input_potentialhealpower_target",
+        location: "bulkEditModal",
+        min: "0",
+        max: "25",
+        default: "0",
+        blankable: true,
+        name: "Heal Limit Break Target",
+        requisite: {
+            "bulk-potentialhealpower": { type: "input", compare: "equal_greater", mode: "direct", sanitise: true }
+        },
+    },
     "bulk-ex_target": {
         id: "bulk-input_ex_target",
         location: "bulkEditModal",

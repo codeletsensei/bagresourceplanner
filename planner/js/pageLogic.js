@@ -37,6 +37,35 @@ let borrowed = false;
 
 let bulkMode = false;
 let bulkChars = [];
+let lastBulkClicked = null;
+
+// cards currently shown, in on-screen order (filtered-out students are left alone)
+function getVisibleCharCards() {
+    return [...document.querySelectorAll('#charsContainer [id^="char_"]')].filter(card => card.offsetParent !== null);
+}
+
+function setBulkSelected(card, selected) {
+    const charId = card.id.substring(5);
+    const index = bulkChars.indexOf(charId);
+    if (selected && index < 0) bulkChars.push(charId);
+    if (!selected && index >= 0) bulkChars.splice(index, 1);
+    card.classList.toggle("multiSelected", selected);
+}
+
+// selects every visible student, or clears them if they're all selected already
+function BulkToggleAll() {
+    const cards = getVisibleCharCards();
+    const select = cards.some(card => !bulkChars.includes(card.id.substring(5)));
+    cards.forEach(card => setBulkSelected(card, select));
+}
+
+document.addEventListener("keydown", event => {
+    const typing = ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName);
+    if (bulkMode && !modalOpen && !typing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() == "a") {
+        event.preventDefault();
+        BulkToggleAll();
+    }
+});
 
 let movingControlPanel = false;
 
@@ -1390,16 +1419,21 @@ async function openModal(e) {
     // }
 
     if (bulkMode) { // include alt key shortcut
-        let charId = this.id.substring(5);
+        const charId = this.id.substring(5);
+        const select = !bulkChars.includes(charId);
+        const cards = getVisibleCharCards();
+        const from = cards.findIndex(card => card.id == "char_" + lastBulkClicked);
+        const to = cards.indexOf(this);
 
-        if (bulkChars.includes(charId)) {
-            bulkChars.splice(bulkChars.indexOf(charId), 1);
-            this.classList.remove("multiSelected");
+        // shift+click gives everything since the last click the same state as this one
+        if (e.shiftKey && from >= 0 && to >= 0) {
+            cards.slice(Math.min(from, to), Math.max(from, to) + 1).forEach(card => setBulkSelected(card, select));
+            window.getSelection()?.removeAllRanges();
         }
         else {
-            bulkChars.push(charId);
-            this.classList.add("multiSelected");
+            setBulkSelected(this, select);
         }
+        lastBulkClicked = charId;
 
         return;
     }
@@ -5051,7 +5085,116 @@ function openTransferModal() {
 
 }
 
+// ---- Leftover view: universal blueprints and selectors, and what the spare gear could max ----
+const GEAR_TYPES = ["Hat", "Gloves", "Shoes", "Bag", "Badge", "Hairpin", "Charm", "Watch", "Necklace"];
+
+function getBlueprintPrices() {
+    return misc_data.universal_blueprint_exchange[data.server == "Global" ? "Global" : "JP"];
+}
+
+// what's left of UBPs and selectors after they've covered every missing blueprint
+function updateWildcardLeftovers() {
+    const prices = getBlueprintPrices();
+    const tiers = Object.keys(prices).reverse(); // highest first
+    const owned = key => Number(ownedMatDict[key]) || 0;
+    const missing = {};
+    const shortfall = {}; // UBPs still lacking per type (negative = spare)
+
+    for (const type of GEAR_TYPES) {
+        for (const tier of tiers) {
+            const key = tier + "_" + type;
+            missing[key] = Math.max((Number(requiredMatDict[key]) || 0) - owned(key), 0);
+        }
+        shortfall[type] = tiers.reduce((sum, tier) => sum + missing[tier + "_" + type] * prices[tier], 0) - owned("UBP_" + type);
+    }
+
+    // selectors go first to the types whose UBPs fall furthest short
+    for (const tier of tiers) {
+        let selectors = owned(tier + "_SLC");
+        while (selectors > 0) {
+            const type = GEAR_TYPES.filter(t => missing[tier + "_" + t] > 0)
+                .sort((a, b) => shortfall[b] - shortfall[a])[0];
+            if (!type) break;
+
+            const short = Math.ceil(shortfall[type] / prices[tier]);
+            const used = Math.min(selectors, missing[tier + "_" + type], short > 0 ? short : selectors);
+            missing[tier + "_" + type] -= used;
+            shortfall[type] -= used * prices[tier];
+            selectors -= used;
+        }
+        leftoverMatDict[tier + "_SLC"] = selectors;
+    }
+
+    for (const type of GEAR_TYPES) {
+        leftoverMatDict["UBP_" + type] = Math.max(-shortfall[type], 0);
+    }
+}
+
+// full T1 -> max upgrades that one type's spare blueprints and UBPs would pay for
+function countMaxableSlots(type) {
+    const prices = getBlueprintPrices();
+    const maxTier = Object.keys(misc_data.cumulative_gear_cost).at(-1);
+    const cost = misc_data.cumulative_gear_cost[maxTier];
+    const spare = tier => Number(leftoverMatDict[tier + "_" + type]) || 0;
+    const ubp = leftoverMatDict["UBP_" + type] ?? 0;
+
+    // UBPs needed to top up the spare blueprints for n slots
+    const ubpNeeded = n => Object.keys(prices)
+        .reduce((sum, tier) => sum + Math.max(n * (cost[tier] ?? 0) - spare(tier), 0) * prices[tier], 0);
+    const affordable = n => ubpNeeded(n) <= ubp;
+
+    let count = 0;
+    let step = 1;
+    while (affordable(count + step)) step *= 2;
+    for (; step >= 1; step /= 2) {
+        if (affordable(count + step)) count += step;
+    }
+    // decimals: the share of the next slot already covered, weighted by blueprint price
+    const oneSlot = Object.keys(prices).reduce((sum, tier) => sum + (cost[tier] ?? 0) * prices[tier], 0);
+    const progress = 1 - (ubpNeeded(count + 1) - ubp) / oneSlot;
+
+    // round down, so it never shows a slot that can't be finished yet
+    return Math.floor((count + progress) * 100 + 1e-6) / 100;
+}
+
+function showMaxEquivalentColumn(show) {
+    const table = document.getElementById("gear-table");
+    for (const cell of table.querySelectorAll(".max-equivalent")) {
+        cell._tippy?.destroy();
+        cell.remove();
+    }
+    if (!show) return;
+
+    const maxTier = Object.keys(misc_data.cumulative_gear_cost).at(-1);
+    const header = document.createElement("th");
+    header.className = "max-equivalent";
+    header.innerHTML = `T1->${maxTier}<br>Equivalent`;
+    table.querySelector("tr").appendChild(header);
+
+    for (const type of ["SLC", ...GEAR_TYPES]) {
+        const row = document.getElementById(type == "SLC" ? "T2_SLC" : "T2_" + type)?.closest("tr");
+        if (!row) continue;
+
+        const cell = document.createElement("td");
+        cell.className = "max-equivalent";
+        row.appendChild(cell);
+        if (type == "SLC") continue;
+
+        cell.innerText = countMaxableSlots(type).toFixed(2);
+        tippy(cell, {
+            content: "How many times (students) you can max this slot with all your leftover gear. "
+                + "Counts spare blueprints and this type's UBPs. Selectors aren't counted, since every type shares them. The decimals show progress toward the next one.",
+            theme: "light"
+        });
+    }
+}
+
 function updateCells(dict, editable, cellClass, miscClass) {
+
+    const gearLeftover = cellClass == "gear-count-text" && dict === leftoverMatDict;
+    if (gearLeftover) {
+        updateWildcardLeftovers();
+    }
 
     let cellElements = document.getElementsByClassName(cellClass);
 
@@ -5091,6 +5234,7 @@ function updateCells(dict, editable, cellClass, miscClass) {
 
     if (cellClass == "gear-count-text") {
         updateEngraveAp();
+        showMaxEquivalentColumn(gearLeftover);
     }
 }
 
@@ -5120,9 +5264,9 @@ function updateMatDisplay(matName, matValue, editable, type) {
         else {
             textElement.parentElement.classList.remove("editable")
         }
-        // UBP and SLC cells are always visually empty on non-Owned tables
-        // (they have no Remaining/Total/Leftover values to display).
-        const alwaysEmpty = !editable && (matName.startsWith("UBP_") || matName.endsWith("_SLC"));
+        // UBP and SLC cells only have values on the Owned and Leftover views
+        const alwaysEmpty = !editable && gearDisplay != "Leftover"
+            && (matName.startsWith("UBP_") || matName.endsWith("_SLC"));
         if (alwaysEmpty || matValue == 0) {
             textElement.parentElement.classList.add("empty-resource");
         } else {
@@ -8230,6 +8374,8 @@ function ControlPanelClicked(button) {
 
             bulkMode = true;
             charMode = "Edit";
+            lastBulkClicked = null;
+            document.getElementById("button-bulkselectall").style.display = "";
         }
         else {
             ResetBulkMode();
@@ -8275,6 +8421,8 @@ function ChangeCharSizes(input, set) {
 }
 
 function ResetBulkMode() {
+    document.getElementById("button-bulkselectall").style.display = "none";
+    lastBulkClicked = null;
     bulkMode = false;
     document.getElementById("control-button-bulk").classList.remove("selected");
 
@@ -8307,6 +8455,11 @@ function OpenBulkModal() {
 
     document.getElementById("bulk-input_bond_current").value = "";
     document.getElementById("bulk-input_bond_target").value = "";
+
+    for (const key of ["engrave", "bondgear", "potentialmaxhp", "potentialattack", "potentialhealpower"]) {
+        document.getElementById("bulk-input_" + key + "_current").value = "";
+        document.getElementById("bulk-input_" + key + "_target").value = "";
+    }
 
     document.getElementById("bulk-input_ex_current").value = "";
     document.getElementById("bulk-input_ex_target").value = "";
@@ -8384,6 +8537,11 @@ function ConfirmBulkUpdate() {
     bulkUpdate.current.bond = document.getElementById("bulk-input_bond_current").value;
     bulkUpdate.target.bond = document.getElementById("bulk-input_bond_target").value;
 
+    for (const key of ["engrave", "bondgear", "potentialmaxhp", "potentialattack", "potentialhealpower"]) {
+        bulkUpdate.current[key] = document.getElementById("bulk-input_" + key + "_current").value;
+        bulkUpdate.target[key] = document.getElementById("bulk-input_" + key + "_target").value;
+    }
+
     bulkUpdate.current.ex = document.getElementById("bulk-input_ex_current").value;
     bulkUpdate.target.ex = document.getElementById("bulk-input_ex_target").value;
     bulkUpdate.current.basic = document.getElementById("bulk-input_basic_current").value;
@@ -8424,6 +8582,27 @@ function ConfirmBulkUpdate() {
 
 }
 
+// Fills one side of the bulk editor with the highest values; nothing is saved until Bulk Update,
+// which caps EX, engrave, bond gear, bond and UE level to what each student can reach.
+function BulkFillMax(side) {
+    const max = key => inputValidation["bulk-" + key].max;
+    const values = {
+        level: max("level"), bond: max("bond"), ue_level: max("ue_level"),
+        engrave: max("engrave"), ex: max("ex"), basic: max("basic"), enhanced: max("passive"), sub: max("sub"),
+        gear1: max("gear1"), gear2: max("gear2"), gear3: max("gear3"), bondgear: max("bondgear"),
+        potentialmaxhp: max("potentialmaxhp"), potentialattack: max("potentialattack"),
+        potentialhealpower: max("potentialhealpower")
+    };
+    for (const [key, value] of Object.entries(values)) {
+        document.getElementById("bulk-input_" + key + "_" + side).value = value;
+    }
+
+    const suffix = side == "target" ? "_target" : "";
+    modalStars["star" + suffix] = 5;
+    modalStars["ue" + suffix] = ueStarCap;
+    updateBulkStarDisplays("", true);
+}
+
 function ApplyBulkUpdate(bulkUpdate) {
 
     for (let i = 0; i < bulkChars.length; i++) {
@@ -8437,7 +8616,7 @@ function ApplyBulkUpdate(bulkUpdate) {
             let cc = charData.current;
             let ct = charData.target;
 
-            let params = ["level", "ex", "basic", "passive", "sub", "gear1", "gear2", "gear3"];
+            let params = ["level", "potentialmaxhp", "potentialattack", "potentialhealpower", "engrave", "bondgear", "ex", "basic", "passive", "sub", "gear1", "gear2", "gear3"];
             for (let p = 0; p < params.length; p++) {
                 if (uc[params[p]]) {
                     cc[params[p]] = uc[params[p]];
@@ -8453,19 +8632,23 @@ function ApplyBulkUpdate(bulkUpdate) {
                 }
             }
 
-            const engraveAvailable = hasEngrave(bulkChars[i]);
-            for (const side of [cc, ct]) {
-                if (!engraveAvailable) {
-                    if (parseInt(side.ex) > EX_BASE_MAX) side.ex = EX_BASE_MAX;
+            const exMax = getExMax(bulkChars[i]);
+            const engraveMax = getEngraveMax(bulkChars[i]);
+            for (const [side, input] of [[cc, uc], [ct, ut]]) {
+                if (parseInt(side.ex) > exMax) side.ex = exMax;
+                if (parseInt(side.engrave) > engraveMax) side.engrave = engraveMax;
+
+                // EX 6 needs engrave 46: whichever was typed wins
+                if (parseInt(side.ex) >= EX_ENGRAVE_MAX && (parseInt(side.engrave) || 0) < ENGRAVE_MAX) {
+                    if (input.engrave && !input.ex) side.ex = EX_BASE_MAX;
+                    else side.engrave = ENGRAVE_MAX;
                 }
-                else if (parseInt(side.ex) >= EX_ENGRAVE_MAX) {
-                    side.engrave = ENGRAVE_MAX;
-                }
+
+                if (!charlist[bulkChars[i]].Gear?.TierUpMaterial) side.bondgear = 0;
             }
-            for (const side of [cc, ct]) {
-                if (parseInt(side.engrave) > getEngraveMax(bulkChars[i])) side.engrave = getEngraveMax(bulkChars[i]);
+            for (const key of ["ex", "engrave"]) {
+                if (parseInt(ct[key] || 0) < parseInt(cc[key] || 0)) ct[key] = cc[key];
             }
-            if (parseInt(ct.engrave || 0) < parseInt(cc.engrave || 0)) ct.engrave = cc.engrave;
 
             let charInfoObj = charlist[bulkChars[i]];
 

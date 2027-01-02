@@ -2850,3 +2850,43 @@ input.filter-option {
         min-width: max-content;
     }
 }
+
+#bulk-content-9 .sub-skill {
+    padding: 0 6px;
+}
+
+#bulk-max-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+#bulk-max-buttons button {
+    background-color: #c9a227;
+    color: white;
+}
+
+#bulk-content-10 .sub-gear p {
+    white-space: nowrap;
+}
+
+/* keep limit breaks on the top row where it fits, centred if it has to wrap */
+#bulk-content-lb {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+#bulk-content-5,
+#bulk-content-8 {
+    flex: 0 0 auto;
+    width: auto !important;
+    min-width: 0 !important;
+}
+
+#gear-table .max-equivalent {
+    padding: 0 8px;
+    text-align: center;
+    white-space: nowrap;
+    border-left: 1px solid #888;
+}
